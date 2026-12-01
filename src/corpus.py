@@ -18,7 +18,7 @@ CSV_CORPUS = RAIZ / "data/corpus.csv"
 PASTA_PDF = RAIZ / "data/docs"
 ESTADOS_INDICE = {"sim", "condicional"}
 # Estes documentos do Grupo 2 são reservados mesmo que o CSV seja editado por engano.
-HOLDOUT = {"D10", "D11", "D12"}
+HOLDOUT = {"D10", "D11", "D12", "D14"}
 BRASIL = {"D07", "D08", "D13", "D14", "D15"}
 
 

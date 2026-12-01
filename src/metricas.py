@@ -243,6 +243,17 @@ def kappa(a, b):
     return (observado - esperado) / (1 - esperado) if esperado < 1 else None
 
 
+def decisoes_correcao(por_resposta):
+    """Recolhe uma decisão de correção por resposta anotada."""
+    decisoes = []
+    for chave, linhas in por_resposta.items():
+        valores = {r["resposta_correta"] for r in linhas if r["resposta_correta"] in {"S", "N"}}
+        if len(valores) > 1:
+            raise ErroProjeto(f"{chave}: resposta_correta contraditória no consenso.")
+        decisoes.extend(valores)
+    return decisoes
+
+
 def pontuacoes_texto(grupos, anotacoes, k, fontes=None):
     por_metrica = defaultdict(list)
     fidelidade = {}
@@ -285,8 +296,9 @@ def pontuacoes_texto(grupos, anotacoes, k, fontes=None):
                 sum(decisao(a) == decisao(b) for a, b in pares), len(pares),
             ))
         rotulos = anotacoes.get(identificador, [])
+        por_resposta = agrupar(rotulos, lambda r: r["chave_resposta"])
         classes = {}
-        for chave, linhas in agrupar(rotulos, lambda r: r["chave_resposta"]).items():
+        for chave, linhas in por_resposta.items():
             nomes = {r.get("classe_resposta", "").strip().casefold() for r in linhas}
             nomes.discard("")
             if len(nomes) > 1:
@@ -314,7 +326,8 @@ def pontuacoes_texto(grupos, anotacoes, k, fontes=None):
             par = (suportes.count("S"), len(suportes))
             por_metrica["fidelidade"].append(par)
             fidelidade[identificador] = par
-        corretas = [r["resposta_correta"] for r in rotulos if r["resposta_correta"] in {"S", "N"}]
+        chaves_respondidas = {i["chave"] for i in itens if i["estado"] == "resposta"}
+        corretas = decisoes_correcao({c: linhas for c, linhas in por_resposta.items() if c in chaves_respondidas})
         if corretas:
             por_metrica["correcao_humana"].append((corretas.count("S"), len(corretas)))
     return por_metrica, fidelidade
@@ -544,12 +557,7 @@ def tabela_respostas_imagem(manifesto, itens, pasta_anotacoes):
             tabela.append(linha_tabela(base, "fidelidade", suportes.count("S") / len(suportes),
                                        len(suportes), "afirmacao"))
         por_resposta = agrupar(anotacoes, lambda r: r["chave_resposta"])
-        corretas = []
-        for chave, linhas in por_resposta.items():
-            decisoes = {r["resposta_correta"] for r in linhas if r["resposta_correta"] in {"S", "N"}}
-            if len(decisoes) > 1:
-                raise ErroProjeto(f"{chave}: resposta_correta contraditória no consenso.")
-            corretas.extend(decisoes)
+        corretas = decisoes_correcao(por_resposta)
         if corretas:
             tabela.append(linha_tabela(base, "correcao_humana", corretas.count("S") / len(corretas),
                                        len(corretas), "resposta"))

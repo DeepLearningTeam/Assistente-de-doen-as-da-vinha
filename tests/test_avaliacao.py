@@ -141,6 +141,37 @@ class MetricasAvaliacao(unittest.TestCase):
         self.assertEqual(metricas.taxa(valores["fidelidade"]), 1)
         self.assertNotIn("consistencia_classe", valores)
 
+    def test_correcao_textual_conta_uma_vez_por_resposta(self):
+        itens = [item("r1", texto="Resposta certa."), item("r2", texto="Resposta errada.")]
+        linhas = [
+            {"chave_resposta": chave, "suportada": "", "resposta_correta": decisao}
+            for chave, decisao in (("r1", "S"), ("r1", "S"), ("r1", "S"), ("r2", "N"))
+        ]
+        valores, _ = metricas.pontuacoes_texto({"Q1": itens}, {"Q1": linhas}, 5)
+        self.assertEqual(valores["correcao_humana"], [(1, 2)])
+
+    def test_correcao_textual_exclui_linhas_sem_resposta_correspondente_ou_pendentes(self):
+        grupos = {
+            "Q1": [item("pendente", texto="Resposta por avaliar."),
+                   item("recusa", estado="recusa"), item("erro", estado="erro_formato")],
+            "Q2": [item("outra_pergunta", texto="Resposta a outra pergunta.")],
+        }
+        linhas = [
+            {"chave_resposta": chave, "suportada": "", "resposta_correta": decisao}
+            for chave, decisao in (("pendente", ""), ("recusa", "S"), ("erro", "N"),
+                                   ("fora_da_execucao", "S"), ("outra_pergunta", "N"))
+        ]
+        valores, _ = metricas.pontuacoes_texto(grupos, {"Q1": linhas}, 5)
+        self.assertNotIn("correcao_humana", valores)
+
+    def test_correcao_textual_rejeita_decisoes_contraditorias_da_mesma_resposta(self):
+        linhas = [
+            {"chave_resposta": "r1", "suportada": "", "resposta_correta": decisao}
+            for decisao in ("S", "N")
+        ]
+        with self.assertRaisesRegex(ErroProjeto, "r1"):
+            metricas.pontuacoes_texto({"Q1": [item(texto="Resposta anotada.")]}, {"Q1": linhas}, 5)
+
 
 class PassagemFonte(unittest.TestCase):
     def setUp(self):

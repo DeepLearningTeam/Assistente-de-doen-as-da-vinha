@@ -68,7 +68,7 @@ class Integracao(unittest.TestCase):
             sparse_vectors_config={"bm25": SparseVectorParams(modifier=Modifier.IDF)},
         )
         pontos = []
-        for numero, doc in enumerate(("D02", "D10"), 1):
+        for numero, doc in enumerate(("D02", "D10", "D14"), 1):
             pontos.append(PointStruct(id=numero, payload=passagem(doc), vector={
                 "vetor_denso": [1.0] + [0.0] * 1023,
                 "bm25": SparseVector(indices=[1], values=[1.0]),
@@ -89,7 +89,10 @@ class Integracao(unittest.TestCase):
         self.addCleanup(self.client.close)
 
     def test_hibrida_recupera_passagem_e_exclui_holdout(self):
-        resultados = indice.recuperar(self.cfg, "Por que feridas entra o fungo?")
+        corpus = ler_corpus()
+        corpus["D14"]["indexar"] = "sim"  # Simula a inclusão acidental no CSV.
+        with patch.object(indice, "ler_corpus", return_value=corpus):
+            resultados = indice.recuperar(self.cfg, "Por que feridas entra o fungo?")
         self.assertEqual([(r["doc"], r["pagina"]) for r in resultados], [("D02", 6)])
         self.assertIn("feridas de poda", resultados[0]["texto"])
         self.assertEqual(resultados[0]["similaridade"], 0.95)
@@ -141,7 +144,7 @@ class Integracao(unittest.TestCase):
         self.assertEqual(resposta.motivo, "evidencia_insuficiente")
 
     def test_diagnostico_deteta_colecao_contaminada(self):
-        with self.assertRaisesRegex(ErroProjeto, "reservados"):
+        with self.assertRaisesRegex(ErroProjeto, r"reservados=.*D10.*D14"):
             indice.descrever_colecao(self.cfg)
 
     def test_esquema_incompativel(self):

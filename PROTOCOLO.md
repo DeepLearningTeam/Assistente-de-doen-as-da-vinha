@@ -9,7 +9,7 @@ Identificar hipóteses numa folha de videira e responder a perguntas de viticult
 ## 2. Dados e corpus
 
 - **Imagens.** FieldVitis v2, CC BY 4.0, com 158 saudáveis, 200 esca, 158 mancha-das-folhas e 39 podridão-negra, acrescido de 160 imagens `Outro`, com fontes em `data/originais/cnn/outro_fontes.csv`. A seed 1 tem 454 imagens de treino, 98 de validação, 99 de teste e 64 de holdout, com seed de reserva 2026. As 555 imagens originais mantêm as suas divisões: 352/76/77 e 50 reservadas. Só estão disponíveis pesos da ResNet50 seed 1. O manifesto ativo `data/splits.json` adapta as divisões recebidas sem novo sorteio; os originais das seeds 0/1/2 estão em `data/originais/`. A unidade disponível é a imagem. A preparação verifica duplicados exatos e sobreposições; estas verificações não demonstram separação por videira/local nem ausência de quase duplicados. [FieldVitis v2](https://doi.org/10.5281/zenodo.17307846)
-- **Documentos.** `data/corpus.csv` conserva o título, a entidade, a data, o URL, a licença e o SHA-256. Indexam-se 14 documentos, incluindo sete condicionais. D07 e D14 ficam excluídos da indexação; D10, D11 e D12 ficam reservados para avaliar a recusa. D14 fornece também as referências das seis perguntas de recusa de sintomas e tratamento. Os PDF e o índice ficam fora do Git.
+- **Documentos.** `data/corpus.csv` conserva o título, a entidade, a data, o URL, a licença e o SHA-256. Indexam-se 14 documentos, incluindo sete condicionais. D07 fica excluído da indexação. D10–D12 e D14 ficam reservados para avaliar a recusa. D14 fornece as referências das seis perguntas de recusa de sintomas e tratamento. Os PDF e o índice ficam fora do Git.
 - **Perguntas.** 20 de validação e 20 de teste, com 15 respondíveis e cinco de recusa em cada conjunto. As referências, páginas e ações esperadas exigem revisão humana, incluindo a confirmação de que não existe evidência equivalente no índice para as perguntas de recusa.
 
 ## 3. Arquitetura e condições
@@ -68,7 +68,7 @@ O registo identifica `verificar_documento`, a origem nos metadados e se a pesqui
 | Medida | Cálculo |
 |---|---|
 | Fidelidade | Afirmações com suporte integral a dividir por todas as afirmações anotadas (`S`, `N`, `parcial`). |
-| Correção da resposta | Proporção de respostas humanas marcadas corretas e completas face à referência. |
+| Correção da resposta | Proporção de respostas anotadas marcadas como corretas e completas face à referência. Cada resposta conta uma vez. |
 | Recall de página@5 | Presença do documento e da página física de referência entre as cinco passagens antes do limiar. É uma aproximação; não mede o acerto na passagem exata. |
 | Recall de passagem-fonte@5 | Presença de uma passagem com evidência validada por humanos entre as cinco recuperadas antes do limiar, admitindo alternativas equivalentes validadas. Referências pendentes são excluídas; publica-se a cobertura. |
 | Recusa | Taxa nas perguntas sem suporte e, em separado, nas respondíveis. |
