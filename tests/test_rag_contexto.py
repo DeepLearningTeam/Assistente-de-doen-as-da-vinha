@@ -132,6 +132,8 @@ class ContextoTest(unittest.TestCase):
             resposta = responder("Que doença tem esta folha?", "vlm_rag", imagem=Image.new("RGB", (20, 20)))
         self.assertIn("Hipótese visual: Esca", resposta.partes[0]["texto"])
         self.assertEqual(resposta.partes[0]["fontes"], [])
+        self.assertEqual(resposta.partes[0]["origem"], "nota_visual")
+        self.assertNotIn("origem", resposta.partes[1])
         self.assertEqual(resposta.partes[1]["fontes"], ["D06:2"])
         self.assertNotIn("Manchas na folha.", gerar.call_args.args[1][-1].content)
 

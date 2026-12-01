@@ -276,10 +276,10 @@ As 50 imagens finais ficaram reservadas nesta integração. Só quando o grupo f
 O comando `imagem` anterior mede **classificação**, não a qualidade da resposta à pergunta. Para comparar respostas, fornecer a mesma fotografia e a mesma pergunta aos quatro modos:
 
 ```powershell
-.\.venv\Scripts\python.exe -m src.avaliar respostas-imagem --execucao respostas-foto-validacao --foto ".\data\imagens\Esca\Esca_0.jpg" --pergunta "Que sinais se veem nesta folha de videira?"
+.\.venv\Scripts\python.exe -m src.avaliar respostas-imagem --execucao respostas-foto-validacao --foto ".\data\imagens\Esca\Esca_0.jpg" --pergunta "Que doença poderá explicar os sinais desta folha de videira?"
 ```
 
-O ficheiro tem de existir. Cada condição começa sem histórico e guarda o hash da mesma imagem, os prompts e a resposta em `runs/`. Todos os modos partilham o prompt de sistema, as instruções gerais, o esquema JSON e o limite `max_resposta_tokens` descritos na secção 4.1, incluindo reparações e revisões. Nos dois modos VLM, a mesma fotografia chega à análise visual e à geração final, com a mesma observação; o modo RAG acrescenta as passagens documentais. Nos modos LLM, a CNN fornece a mesma hipótese e probabilidades com e sem RAG, sem fotografia nem descrição de sinais observados ao gerador. A classificação CNN e a observação inicial do VLM mantêm os seus contratos próprios. Para avaliar apenas o par VLM, utilizar `--condicoes vlm vlm_rag`, sem exigir os pesos CNN.
+O ficheiro tem de existir. Cada condição começa sem histórico e guarda o hash da mesma imagem, os prompts e a resposta em `runs/`. Todos os modos partilham o prompt de sistema, as instruções gerais, o esquema JSON e o limite `max_resposta_tokens` descritos na secção 4.1, incluindo reparações e revisões. Cada modo VLM analisa a mesma fotografia numa chamada própria, com o mesmo procedimento de observação. O gerador usa essa observação e a fotografia. O modo RAG acrescenta as passagens documentais. Nos modos LLM, a CNN fornece a mesma hipótese e probabilidades com e sem RAG, sem fotografia nem descrição de sinais observados ao gerador. A classificação CNN e a observação inicial do VLM mantêm os seus contratos próprios. Para avaliar apenas o par VLM, utilizar `--condicoes vlm vlm_rag`, sem exigir os pesos CNN.
 
 Exportar as folhas e resumir as anotações:
 
@@ -289,7 +289,13 @@ Exportar as folhas e resumir as anotações:
 .\.venv\Scripts\python.exe -m src.metricas resumir --execucoes respostas-foto-validacao
 ```
 
-A tabela `runs/respostas-foto-validacao/metricas/tabelas/respostas_imagem.csv` fica separada da classificação. Para medir a acurácia da doença expressa na resposta, preencher `pedido_identificacao` e `classe_resposta` nas [folhas humanas](paper/fidelidade/README.md); a classe verdadeira é obtida pelo hash em `data/splits.json`, apenas no resumo. Sem anotação, mantêm-se latência, proporção de recusas e contagens de cobertura; a acurácia fica vazia. A execução corresponde a uma pergunta e uma fotografia: repetir com nomes novos para as outras unidades, escolhidas do split adequado. Uma fotografia arbitrária não é automaticamente um teste independente.
+A tabela `runs/respostas-foto-validacao/metricas/tabelas/respostas_imagem.csv` reúne os resultados por execução. Para medir a acurácia da doença expressa no texto gerado, preencher `pedido_identificacao` e `classe_resposta` nas folhas humanas. O resumo obtém a classe verdadeira pelo hash em `data/splits.json`. Sem anotação, mantêm-se latência, proporção de recusas e contagens de cobertura. A acurácia fica vazia. [Instruções de anotação](paper/fidelidade/README.md)
+
+Cada execução corresponde a um par fotografia/pergunta. Para resumir um conjunto, repetir com pares distintos, todos os modos previstos concluídos e as mesmas configurações e índice dentro de cada split. Usar fotografias do manifesto da seed 1 e rever as folhas de cada execução. O resumo conjunto exporta também `tabelas/acuracia_respostas_imagem.csv` com acurácia, acertos, respostas avaliáveis e cobertura por modo e split.
+
+```powershell
+.\.venv\Scripts\python.exe -m src.metricas resumir --execucoes respostas-foto-validacao respostas-foto-validacao-2 --destino runs/respostas-conjunto
+```
 
 ## 5. Dados e referências
 

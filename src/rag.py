@@ -211,7 +211,7 @@ def mensagens_resposta(config, pergunta, historico, visual, imagem, candidatos, 
             for numero, p in candidatos.items()
         ]
         texto += "\n\nPassagens de referência:\n" + "\n\n".join(evidencias)
-    # O par VLM/VLM+RAG recebe a mesma fotografia e a mesma observação.
+    # A fotografia chega à geração final nos dois modos VLM.
     foto = imagem if config.gerador == "vlm" else None
     mensagens.append(mensagem_com_foto(texto, foto))
     return mensagens
@@ -521,7 +521,7 @@ def responder(pergunta, modo, historico=(), imagem=None, *, config=None, regista
         hipotese = CLASSES.get(visual.classe) if visual.estado == "ok" else None
         nota = (f"Hipótese visual: {hipotese}. A fotografia, por si só, não confirma o diagnóstico."
                 if hipotese else "A análise visual é inconclusiva; não permite identificar a doença com segurança.")
-        partes.append({"texto": nota, "fontes": [], "trechos": []})
+        partes.append({"texto": nota, "fontes": [], "trechos": [], "origem": "nota_visual"})
     for parte in partes_geradas:
         chaves = []
         trechos = []

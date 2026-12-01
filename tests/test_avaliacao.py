@@ -327,6 +327,44 @@ class PassagemFonte(unittest.TestCase):
 
 
 class DoencaNaResposta(unittest.TestCase):
+    def test_nota_visual_atual_e_legada_nao_entram_na_anotacao_nem_no_resumo(self):
+        notas = (
+            {"texto": "Nota automática.", "origem": "nota_visual"},
+            {"texto": "Hipótese visual: Podridão-negra (black rot). A fotografia, por si só, não confirma o diagnóstico."},
+            {"texto": "A análise visual é inconclusiva; não permite identificar a doença com segurança."},
+        )
+        manifesto = {"execucao": "ensaio", "parametros": {
+            "tipo": "resposta_imagem", "configuracoes": {"vlm": carregar_config("vlm").model_dump()},
+        }}
+        itens = [
+            item(str(n), referencia=None, modo="vlm", pergunta="Que doença é esta?", imagem_sha256="foto",
+                 visual={"motor": "VLM", "classe": "black_rot", "estado": "incerta" if n == 2 else "ok"}, partes=[
+                     {"fontes": [], "trechos": [], **nota},
+                     {"texto": "Os sinais sugerem esca.", "fontes": ["D02:6"], "trechos": ["trecho"]},
+                 ])
+            for n, nota in enumerate(notas)
+        ]
+        with tempfile.TemporaryDirectory() as tmp, patch.object(metricas, "carregar", return_value=(manifesto, itens)), \
+                patch.object(metricas, "ler_json", return_value={"imagens": [
+                    {"sha256": "foto", "classe": "esca", "splits": {"1": "validacao"}},
+                ]}):
+            pasta = Path(tmp)
+            metricas.preparar_anotacao("ensaio", pasta)
+            caminho = pasta / "ensaio/consenso.csv"
+            linhas = metricas.csv_ler(caminho)
+            self.assertEqual([r["id_afirmacao"] for r in linhas], ["0:2", "1:2", "2:2"])
+            self.assertTrue(all(r["afirmacao"] == "Os sinais sugerem esca." for r in linhas))
+            for linha in list(linhas):
+                linha.update(suportada="S", resposta_correta="S", classe_resposta="esca", pedido_identificacao="S")
+                # Uma folha antiga pode conter marcações também na nota automática.
+                linhas.append({**linha, "id_afirmacao": f"{linha['chave_resposta']}:1-a", "suportada": "N",
+                               "resposta_correta": "N", "classe_resposta": "black_rot", "pedido_identificacao": "N"})
+            metricas.csv_gravar(caminho, metricas.COLUNAS_ANOTACAO, linhas)
+            tabela = metricas.tabela_respostas_imagem(manifesto, itens, pasta)
+        valores = {r["metrica"]: (r["valor"], r["n_unidades"]) for r in tabela}
+        for nome in ("acuracia_doenca_resposta", "fidelidade", "correcao_humana"):
+            self.assertEqual(valores[nome], (1, 3))
+
     def test_conta_por_resposta_e_publica_cobertura_e_exclusoes(self):
         casos = [
             ("resposta", "S", "esca", "conhecida"),
@@ -441,6 +479,61 @@ class DoencaNaResposta(unittest.TestCase):
         acuracias = [r for r in tabela if r["metrica"] == "acuracia_doenca_resposta"]
         self.assertEqual({r["condicao"] for r in acuracias}, set(modos))
         self.assertTrue(all(float(r["valor"]) == 1 and r["n_unidades"] == "1" for r in acuracias))
+
+    def test_resumo_conjunto_agrega_contagens_e_mantem_splits_separados(self):
+        modos = ("llm_cnn", "llm_cnn_rag", "vlm", "vlm_rag")
+        configuracoes = {modo: carregar_config(modo).model_dump() for modo in modos}
+        casos = (("validacao", "esca"), ("validacao", "black_rot"), ("validacao", ""), ("teste", "esca"))
+        execucoes, imagens = {}, []
+        with tempfile.TemporaryDirectory() as tmp:
+            raiz = Path(tmp)
+            for n, (split, classe) in enumerate(casos):
+                nome, resumo = f"ensaio{n}", f"{n:064x}"
+                pergunta = "Que doença é esta?"
+                imagens.append({"sha256": resumo, "classe": "esca", "splits": {"1": split}})
+                manifesto = {"execucao": nome, "parametros": {
+                    "tipo": "resposta_imagem", "configuracoes": configuracoes, "itens_previstos": len(modos),
+                    "pergunta": pergunta, "imagem_sha256": resumo,
+                    "modelos_digest": {modo: configuracoes[modo]["gerador"] for modo in modos},
+                    "config_cnn": avaliar.config_cnn().model_dump(mode="json"), "checkpoint_cnn_sha256": "cnn-ensaio",
+                    "indice_qdrant": {"colecao": "ensaio", "payloads_sha256": "indice-ensaio"},
+                }}
+                itens = [item(modo, modo=modo, pergunta=pergunta, imagem_sha256=resumo, referencia=None) for modo in modos]
+                execucoes[nome] = (manifesto, itens)
+                linhas = [{"chave_resposta": modo, "pedido_identificacao": "S", "classe_resposta": classe}
+                          for modo in modos]
+                metricas.csv_gravar(raiz / f"fidelidade/{nome}/consenso.csv", metricas.COLUNAS_ANOTACAO, linhas)
+            with patch.object(metricas, "PAPER", raiz), patch.object(metricas, "carregar", side_effect=execucoes.__getitem__), \
+                    patch.object(metricas, "ler_json", return_value={"imagens": imagens}):
+                metricas.resumir(list(execucoes), raiz / "resultados", 10)
+            tabelas = raiz / "resultados/tabelas"
+            por_execucao = metricas.csv_ler(tabelas / "respostas_imagem.csv")
+            conjunto = metricas.csv_ler(tabelas / "acuracia_respostas_imagem.csv")
+        self.assertEqual({r["execucao"] for r in por_execucao}, set(execucoes))
+        valores = {(r["split"], r["condicao"], r["metrica"]): (r["valor"], r["n_unidades"]) for r in conjunto}
+        self.assertEqual({r["split"] for r in conjunto}, {"validacao", "teste"})
+        for modo in modos:
+            self.assertEqual(valores["validacao", modo, "acuracia_doenca_resposta"], ("0.5", "2"))
+            self.assertEqual(valores["validacao", modo, "cobertura_acuracia_doenca_resposta"], (str(2 / 3), "3"))
+            self.assertEqual(valores["teste", modo, "acuracia_doenca_resposta"], ("1.0", "1"))
+
+    def test_resumo_conjunto_recusa_pares_incomparaveis(self):
+        configuracoes = {modo: carregar_config(modo).model_dump() for modo in ("llm_cnn", "vlm")}
+        base = {"configuracoes": configuracoes, "pergunta": "Que doença é esta?", "imagem_sha256": "foto-a"}
+        modos = list(configuracoes)
+        linhas = [{"execucao": nome, "split": "validacao"} for nome in ("a", "b")]
+        casos = (
+            ("repetido", {"imagem_sha256": "foto-a"}, modos),
+            ("incompleta", {"imagem_sha256": "foto-b"}, modos[:1]),
+            ("incompatíveis", {"imagem_sha256": "foto-b", "modelos_digest": {"vlm": "outro"}}, modos),
+        )
+        for motivo, alteracoes, modos_b in casos:
+            execucoes = {
+                "a": (base, modos, {("foto-a", base["pergunta"])}),
+                "b": ({**base, **alteracoes}, modos_b, {(alteracoes["imagem_sha256"], base["pergunta"])}),
+            }
+            with self.subTest(motivo=motivo), self.assertRaisesRegex(ErroProjeto, motivo):
+                metricas.tabela_acuracia_respostas_imagem(execucoes, linhas)
 
     def test_folhas_incluem_recusas_e_falhas_sem_inventar_anotacoes(self):
         itens = [item(str(n), estado=estado, imagem_sha256="foto", pergunta="Que doença é esta?", referencia=None,

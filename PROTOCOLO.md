@@ -42,7 +42,7 @@ A comparação textual principal utiliza as três condições LLM com as mesmas 
 
 Todos os modos partilham um único prompt de sistema em português de Portugal, com registo formal e impessoal, e o esquema e limite de resposta da secção 9. O sistema permite conhecimento próprio quando não existem passagens e exige evidência documental quando são fornecidas.
 
-Nos pares com e sem RAG, o LLM recebe a mesma hipótese e probabilidades da CNN, sem fotografia nem sinais observados, pelo que apresenta eventuais sintomas como sinais gerais a confirmar; o VLM recebe a fotografia na observação inicial e na geração final, com a mesma hipótese, estado e descrição visual. As regras de prudência dependem destes dados. As diferenças dentro de cada par ficam na recuperação, citações e recusa.
+Nos pares com e sem RAG, o LLM recebe a mesma hipótese e probabilidades da CNN, sem fotografia nem sinais observados, pelo que apresenta eventuais sintomas como sinais gerais a confirmar. Cada modo VLM analisa a mesma fotografia numa chamada própria com o mesmo procedimento. A geração final recebe a fotografia e a hipótese, o estado e a descrição resultantes dessa chamada. As diferenças de configuração dentro de cada par ficam na recuperação, citações e recusa.
 
 Reparações e revisões preservam o sistema comum, com instruções adicionais em mensagens de contexto. As etapas auxiliares de âmbito e observação visual mantêm parâmetros próprios. A comparação CNN/LLM com VLM envolve modelos e representações visuais diferentes.
 
@@ -67,14 +67,14 @@ O registo identifica `verificar_documento`, a origem nos metadados e se a pesqui
 
 | Medida | Cálculo |
 |---|---|
-| Fidelidade | Afirmações com suporte integral a dividir por todas as afirmações anotadas (`S`, `N`, `parcial`). |
+| Fidelidade | Afirmações com suporte integral a dividir por todas as afirmações anotadas (`S`, `N`, `parcial`). A nota visual automática fica fora da anotação. |
 | Correção da resposta | Proporção de respostas anotadas marcadas como corretas e completas face à referência. Cada resposta conta uma vez. |
 | Recall de página@5 | Presença do documento e da página física de referência entre as cinco passagens antes do limiar. É uma aproximação; não mede o acerto na passagem exata. |
 | Recall de passagem-fonte@5 | Presença de uma passagem com evidência validada por humanos entre as cinco recuperadas antes do limiar, admitindo alternativas equivalentes validadas. Referências pendentes são excluídas; publica-se a cobertura. |
 | Recusa | Taxa nas perguntas sem suporte e, em separado, nas respondíveis. |
 | Consistência | Acordo de ação/fontes; acordo da classe expressa na resposta anotada em `classe_resposta`; e acordo conjunto. Classe não anotada, `sem_classe` e `indeterminada` não geram acordo de identificação. Publica-se a cobertura de anotação; a classe visual não substitui a classe da resposta. |
 | Visão | Macro-F1, recall por classe, acurácia, cobertura e ECE com dez intervalos entre previsões aceites que têm confiança. Uma abstenção conta como falha para a classe real. |
-| Doença na resposta | Nos pedidos de identificação por fotografia, compara a classe anotada no texto com a classe verdadeira, uma vez por resposta. Recusas, rejeições e ausência explícita de identificação contam como erros; anotações pendentes e imagens sem referência são excluídas. Publica-se a cobertura. |
+| Doença na resposta | Nos pedidos de identificação por fotografia, compara a classe anotada no texto gerado com a classe verdadeira, uma vez por resposta. Recusas, rejeições e ausência explícita de identificação contam como erros. Anotações pendentes e imagens sem referência ficam fora do denominador. Resume-se por modo e split, dividindo a soma dos acertos pela soma das respostas avaliáveis e publicando a cobertura. |
 | Latência | Tempo por item, incluindo as etapas locais chamadas nesse item. |
 
 Dois anotadores fazem a revisão independente de cada resposta, um por folha, e resolvem as divergências numa folha de consenso. Quem escreveu uma pergunta fica fora da sua verificação de fidelidade. Mede-se a concordância com kappa de Cohen. O catálogo de alucinações regista afirmação, fonte real, tipo de erro, correção e efeito observado.

@@ -4,6 +4,7 @@ import csv
 import hashlib
 import io
 import random
+import re
 from collections import Counter, defaultdict
 from itertools import combinations
 from pathlib import Path
@@ -14,6 +15,7 @@ import numpy as np
 from .apoio import ErroProjeto, FICHEIRO_SPLITS, RAIZ, escrever_atomico, ler_json
 from .avaliar import caminho_execucao
 from .imagem import CLASSES
+from .preparar_cnn import SEED_MODELO
 
 PAPER = RAIZ / "paper"
 FONTES = RAIZ / "data/perguntas/passagens_fonte.csv"
@@ -36,6 +38,7 @@ COLUNAS_TABELA = (
     "valor", "ic95_inf", "ic95_sup", "n_unidades", "unidade",
 )
 VALIDAS = {"S", "N", "parcial"}
+SPLIT_DESCONHECIDO = "fotografia_sem_split_declarado"
 
 
 def csv_gravar(caminho, colunas, linhas):
@@ -67,6 +70,23 @@ def carregar(nome):
     return manifesto, itens
 
 
+def tem_nota_visual(item):
+    partes = item.get("partes", [])
+    if not partes:
+        return False
+    primeira = partes[0]
+    if primeira.get("origem") == "nota_visual":
+        return True
+    # Reconhecer o texto da nota no primeiro parágrafo das execuções anteriores.
+    visual = item.get("visual")
+    if not visual or primeira.get("fontes"):
+        return False
+    hipotese = CLASSES.get(visual.get("classe")) if visual.get("estado") == "ok" else None
+    nota = (f"Hipótese visual: {hipotese}. A fotografia, por si só, não confirma o diagnóstico."
+            if hipotese else "A análise visual é inconclusiva; não permite identificar a doença com segurança.")
+    return primeira["texto"] == nota
+
+
 def preparar_anotacao(nome, destino=PAPER / "fidelidade"):
     manifesto, itens = carregar(nome)
     tipo = manifesto["parametros"]["tipo"]
@@ -80,10 +100,13 @@ def preparar_anotacao(nome, destino=PAPER / "fidelidade"):
             "id": item["imagem_sha256"], "pergunta": item["pergunta"], "resposta_ref": "",
         }
         partes = item.get("partes", [])
+        omitir_nota = tipo == "resposta_imagem" and tem_nota_visual(item)
         if tipo == "resposta_imagem" and not partes:
             # Linha de resposta para anotar também recusas e falhas, sem inventar afirmações.
             partes = [{"texto": item.get("texto", item.get("erro", "")), "fontes": [], "trechos": []}]
         for numero, parte in enumerate(partes, 1):
+            if numero == 1 and omitir_nota:
+                continue  # Preservar os IDs das partes geradas nas folhas existentes.
             linhas.append({
                 "id_afirmacao": f"{item['chave']}:{numero}", "chave_resposta": item["chave"],
                 "id_pergunta": ref["id"], "condicao": item["modo"], "temperatura": item.get("temperatura", 0),
@@ -518,7 +541,11 @@ def pontuacoes_doenca_resposta(itens, anotacoes, referencias):
             # Uma lista de hipóteses não equivale a acertar numa classe única.
             estado = "acertos" if classe == referencia else "erros"
         contagens[estado] += 1
-    total = len(itens)
+    return valores_doenca_resposta(contagens)
+
+
+def valores_doenca_resposta(contagens):
+    total = sum(contagens.values())
     pedidos = total - contagens["pedidos_pendentes"] - contagens["fora_identificacao"]
     avaliadas = sum(contagens[n] for n in ("acertos", "erros", "recusas", "sem_identificacao", "falhas"))
     valores = {
@@ -530,22 +557,42 @@ def pontuacoes_doenca_resposta(itens, anotacoes, referencias):
     return valores
 
 
-def tabela_respostas_imagem(manifesto, itens, pasta_anotacoes):
-    """Qualidade anotada e identificação na resposta; separadas da classificação visual."""
-    consenso = csv_ler(pasta_anotacoes / manifesto["execucao"] / "consenso.csv")
-    referencias = {}
+def referencias_respostas_imagem():
+    referencias, splits = {}, {}
     for imagem in ler_json(FICHEIRO_SPLITS)["imagens"]:
         resumo = imagem.get("sha256")
         if resumo:
             if resumo in referencias and referencias[resumo] != imagem["classe"]:
                 raise ErroProjeto("O manifesto contém classes contraditórias para o mesmo SHA-256.")
             referencias[resumo] = imagem["classe"]
+            split = imagem.get("splits", {}).get(str(SEED_MODELO), SPLIT_DESCONHECIDO)
+            if resumo in splits and splits[resumo] != split:
+                raise ErroProjeto("O manifesto contém splits contraditórios para o mesmo SHA-256.")
+            splits[resumo] = split
+    return referencias, splits
+
+
+def tabela_respostas_imagem(manifesto, itens, pasta_anotacoes, dados_imagem=None):
+    """Qualidade anotada e identificação na resposta, separadas da classificação visual."""
+    consenso = csv_ler(pasta_anotacoes / manifesto["execucao"] / "consenso.csv")
+    referencias, splits = referencias_respostas_imagem() if dados_imagem is None else dados_imagem
+    resumo = manifesto["parametros"].get("imagem_sha256", itens[0].get("imagem_sha256") if itens else None)
+    split = splits.get(resumo, SPLIT_DESCONHECIDO)
     tabela = []
     for modo, grupo in agrupar(itens, lambda i: i["modo"]).items():
         chaves = {i["chave"] for i in grupo}
-        anotacoes = [r for r in consenso if r["chave_resposta"] in chaves]
+        com_nota = {i["chave"] for i in grupo if tem_nota_visual(i)}
+        anotacoes = []
+        for linha in consenso:
+            chave = linha["chave_resposta"]
+            if chave not in chaves:
+                continue
+            # Ignora a nota antiga, incluindo linhas divididas com sufixos.
+            if chave in com_nota and re.match(rf"{re.escape(chave)}:1(?!\d)", linha.get("id_afirmacao") or ""):
+                continue
+            anotacoes.append(linha)
         base = {
-            "execucao": manifesto["execucao"], "split": "fotografia_sem_split_declarado", "condicao": modo,
+            "execucao": manifesto["execucao"], "split": split, "condicao": modo,
             "modelo": manifesto["parametros"]["configuracoes"][modo]["vlm_modelo" if modo.startswith("vlm") else "llm_modelo"],
         }
         tabela.append(linha_tabela(base, "latencia_media_s", mean(i["latencia_s"] for i in grupo),
@@ -566,12 +613,55 @@ def tabela_respostas_imagem(manifesto, itens, pasta_anotacoes):
     return tabela
 
 
+def tabela_acuracia_respostas_imagem(execucoes, linhas):
+    """Soma contagens por condição e split em execuções com o mesmo desenho."""
+    campos = ("configuracoes", "modelos_digest", "config_cnn", "checkpoint_cnn_sha256", "indice_qdrant", "codigo_sha256")
+    prefixo_contagem = "doenca_resposta_n_"
+    tabela = []
+    for split, grupo in agrupar(linhas, lambda r: r["split"]).items():
+        nomes = list(dict.fromkeys(r["execucao"] for r in grupo))
+        parametros_base = execucoes[nomes[0]][0]
+        amostras = set()
+        for nome in nomes:
+            parametros, modos, pares_itens = execucoes[nome]
+            if len(modos) != len(set(modos)) or set(modos) != set(parametros["configuracoes"]):
+                raise ErroProjeto(f"{nome}: execução incompleta ou com modos repetidos para a comparação por fotografia.")
+            amostra = (parametros.get("imagem_sha256"), parametros.get("pergunta"))
+            if not all(amostra) or pares_itens != {amostra}:
+                raise ErroProjeto(f"{nome}: par fotografia/pergunta incompatível com o manifesto da execução.")
+            if amostra in amostras:
+                raise ErroProjeto(f"{nome}: par fotografia/pergunta repetido na comparação.")
+            amostras.add(amostra)
+            if any(parametros.get(campo) != parametros_base.get(campo) for campo in campos):
+                raise ErroProjeto(f"{nome}: condições incompatíveis para agregar respostas do split {split}.")
+        for modo, resultados in agrupar(grupo, lambda r: r["condicao"]).items():
+            contagens = Counter()
+            for linha in resultados:
+                if linha["metrica"].startswith(prefixo_contagem):
+                    contagens[linha["metrica"].removeprefix(prefixo_contagem)] += linha["valor"]
+            base = {"execucao": "conjunto", "split": split, "condicao": modo, "modelo": resultados[0]["modelo"]}
+            for metrica, (valor, n) in valores_doenca_resposta(contagens).items():
+                tabela.append(linha_tabela(base, metrica, valor, n, "resposta"))
+    return tabela
+
+
 def resumir(nomes, destino, bootstrap):
     resultados, texto, imagem, respostas_imagem = [], [], [], []
+    execucoes_foto = {}
+    dados_imagem = None
     for nome in nomes:
         manifesto, itens = carregar(nome)
         if manifesto["parametros"]["tipo"] == "resposta_imagem":
-            respostas_imagem.extend(tabela_respostas_imagem(manifesto, itens, PAPER / "fidelidade"))
+            nome_foto = manifesto["execucao"]
+            if nome_foto in execucoes_foto:
+                raise ErroProjeto(f"A execução {nome_foto} foi indicada mais de uma vez.")
+            execucoes_foto[nome_foto] = (
+                manifesto["parametros"], [i["modo"] for i in itens],
+                {(i.get("imagem_sha256"), i.get("pergunta")) for i in itens},
+            )
+            if dados_imagem is None:
+                dados_imagem = referencias_respostas_imagem()
+            respostas_imagem.extend(tabela_respostas_imagem(manifesto, itens, PAPER / "fidelidade", dados_imagem))
             continue
         for item in itens:
             resultados.extend(resultados_item(manifesto, item))
@@ -579,6 +669,7 @@ def resumir(nomes, destino, bootstrap):
             texto.extend(tabela_texto(manifesto, itens, bootstrap, PAPER / "fidelidade"))
         else:
             imagem.extend(tabela_imagem(manifesto, itens, bootstrap))
+    acuracia_conjunto = tabela_acuracia_respostas_imagem(execucoes_foto, respostas_imagem) if len(execucoes_foto) > 1 else []
     if resultados:
         csv_gravar(destino / "resultados.csv", COLUNAS_RESULTADOS, resultados)
     if imagem:
@@ -587,6 +678,8 @@ def resumir(nomes, destino, bootstrap):
         csv_gravar(destino / "tabelas/tabela2.csv", COLUNAS_TABELA, texto)
     if respostas_imagem:
         csv_gravar(destino / "tabelas/respostas_imagem.csv", COLUNAS_TABELA, respostas_imagem)
+    if acuracia_conjunto:
+        csv_gravar(destino / "tabelas/acuracia_respostas_imagem.csv", COLUNAS_TABELA, acuracia_conjunto)
     print(f"Resultados em {destino}.")
 
 
