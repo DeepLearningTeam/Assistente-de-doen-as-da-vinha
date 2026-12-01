@@ -442,11 +442,15 @@ def valores_imagem(itens):
     n_confianca = sum(b["n"] for b in bins)
     ece = (sum(b["n"] * abs(b["confianca_media"] - b["acuracia"]) for b in bins if b["n"])
            / n_confianca) if n_confianca else None
-    return {
+    metricas = {
         "macro_f1": mean(f1.values()), "acuracia": sum(confusao[c, c] for c in CLASSES) / len(itens),
         "cobertura": sum(n for (_, prev), n in confusao.items() if prev is not None) / len(itens),
         "latencia_media_s": mean(i["latencia_s"] for i in itens), "ece_aceites": ece, **recall,
     }
+    tempos = [i.get("latencia_classificacao_s") for i in itens]
+    if all(t is not None for t in tempos):
+        metricas["latencia_classificacao_media_s"] = mean(tempos)
+    return metricas
 
 
 def tabela_imagem(manifesto, itens, bootstrap):
@@ -458,15 +462,21 @@ def tabela_imagem(manifesto, itens, bootstrap):
         for seed, grupo in [*por_seed.items(), ("todas", condicao)]:
             if seed == "todas" and len(por_seed) == 1:
                 continue
-            imagens = list(agrupar(grupo, lambda i: i["imagem"]).values())
+            imagens = agrupar(grupo, lambda i: i["imagem"])
+            por_classe = agrupar((imagens[id_imagem] for id_imagem in sorted(imagens)),
+                                 lambda repeticoes: repeticoes[0]["classe_ref"])
+            estratos = [por_classe[classe] for classe in sorted(por_classe)]
             base_seed = {**base, "seed": seed, "modelo": grupo[0]["modelo"] if seed != "todas" else base["modelo"]}
             metricas = valores_imagem(grupo)
-            # Calcula todas as métricas na mesma reamostragem de imagens.
+            # A ordem de classes e IDs permite os mesmos sorteios para CNN e VLM.
             rng = random.Random(42)
             valores_boot = defaultdict(list)
             if len(imagens) > 1:
                 for _ in range(bootstrap):
-                    amostra = [i for subconjunto in rng.choices(imagens, k=len(imagens)) for i in subconjunto]
+                    amostra = []
+                    for estrato in estratos:
+                        for repeticoes in rng.choices(estrato, k=len(estrato)):
+                            amostra.extend(repeticoes)
                     for metrica, valor in valores_imagem(amostra).items():
                         if valor is not None:
                             valores_boot[metrica].append(valor)
@@ -501,6 +511,8 @@ def resultados_item(manifesto, item):
         valores["classe_prevista"] = previsao(item)
         valores["acertou"] = int(previsao(item) == item["classe_ref"])
         valores["confianca"] = (item.get("visual") or {}).get("confianca")
+        if item.get("latencia_classificacao_s") is not None:
+            valores["latencia_classificacao_s"] = item["latencia_classificacao_s"]
     return [{**base, "metrica": chave, "valor": valor} for chave, valor in valores.items()]
 
 

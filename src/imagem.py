@@ -91,7 +91,7 @@ def config_cnn():
         raise ErroProjeto(f"Verificar configs/cnn.yaml. {erro}") from erro
 
 
-def analisar_cnn(imagem, checkpoint=None):
+def analisar_cnn(imagem, checkpoint=None, *, tempos=None):
     config = config_cnn()
     caminho = Path(checkpoint) if checkpoint else RAIZ / config.checkpoint
     if not caminho.is_file():
@@ -99,7 +99,7 @@ def analisar_cnn(imagem, checkpoint=None):
             f"A CNN ainda não está ligada. Colocar o modelo em {caminho.name} "
             "conforme runs/checkpoints/README.md ou selecionar um modo VLM."
         )
-    resultado = prever(imagem, caminho)
+    resultado = prever(imagem, caminho, tempos=tempos)
     if not isinstance(resultado, dict):
         raise ErroProjeto("O adaptador CNN deve devolver um dicionário.")
     try:

@@ -311,6 +311,8 @@ O registo histórico da integração CNN está em [INTEGRACAO_CNN.md](INTEGRACAO
 
 ## 6. Análise dos resultados
 
+O resumo de classificação usa reamostragem por classe verdadeira para os intervalos de confiança, preservando a contagem de cada classe. Na CNN, `resultados.csv` distingue o tempo até à decisão (`latencia_classificacao_s`) do tempo completo por imagem (`latencia_s`), que inclui o mapa Grad-CAM e a sua codificação quando a imagem é aceite. A tabela de classificação apresenta as médias `latencia_classificacao_media_s` e `latencia_media_s`. Execuções anteriores a esta medição só mostram o tempo completo.
+
 Após obter uma execução de classificação, exportar calibração e erros/abstenções ordenados por confiança:
 
 ```powershell

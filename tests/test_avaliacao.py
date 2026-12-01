@@ -51,6 +51,31 @@ class MetricasAvaliacao(unittest.TestCase):
         ece = sum(b["n"] * abs(b["confianca_media"] - b["acuracia"]) for b in bins if b["n"]) / 2
         self.assertAlmostEqual(ece, 0.4)
 
+    def test_bootstrap_visual_conserva_classe_rara_e_emparelha_imagens(self):
+        cnn = [
+            item(modo="cnn", seed=1, split="validacao", modelo="cnn-ensaio", imagem=imagem,
+                 repeticao=repeticao, estado="ok", classe_ref=classe,
+                 visual={"classe": classe, "confianca": 0.8})
+            for imagem, classe, repeticao in (("z.jpg", "esca", 1), ("rara.jpg", "black_rot", 1),
+                                              ("a.jpg", "esca", 1), ("rara.jpg", "black_rot", 2))
+        ]
+        vlm = [{**i, "modo": "vlm", "modelo": "vlm-ensaio"} for i in reversed(cnn)]
+        with patch.object(metricas, "valores_imagem", wraps=metricas.valores_imagem) as calcular:
+            metricas.tabela_imagem({"execucao": "ensaio"}, cnn + vlm, bootstrap=12)
+        amostras = {"cnn": [], "vlm": []}
+        for chamada in calcular.call_args_list:
+            (amostra,) = chamada.args
+            amostras[amostra[0]["modo"]].append(amostra)
+        # A primeira chamada de cada modo calcula a métrica da amostra original.
+        ids = {}
+        for modo, (_, *sorteios) in amostras.items():
+            self.assertEqual(len(sorteios), 12)
+            ids[modo] = [[i["imagem"] for i in amostra] for amostra in sorteios]
+            for amostra in sorteios:
+                self.assertEqual(len(amostra), 4)
+                self.assertEqual(sorted(i["repeticao"] for i in amostra if i["imagem"] == "rara.jpg"), [1, 2])
+        self.assertEqual(ids["cnn"], ids["vlm"])
+
     def test_analise_exporta_erros_confiantes_e_abstencoes(self):
         itens = [{
             "modo": "cnn", "seed": 1, "imagem": f"foto{n}.png", "chave": f"i{n}",

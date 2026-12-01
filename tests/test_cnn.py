@@ -60,6 +60,25 @@ class ContratoCNN(unittest.TestCase):
         self.assertTrue(resultado["recognized"])
         self.assertIsInstance(resultado["mapa_atencao"], Image.Image)
 
+    def test_latencia_da_classificacao_fica_registada_antes_do_gradcam(self):
+        tempos = {}
+        foto = Image.new("RGB", (12, 8), "green")
+
+        def calcular_mapa(*_):
+            self.assertEqual(tempos["latencia_classificacao_s"], 2.5)
+            return np.ones((7, 7), dtype=np.float32)
+
+        with tempfile.NamedTemporaryFile() as checkpoint, \
+                patch.object(cnn_resnet, "carregar_modelo") as carregar, \
+                patch.object(cnn_resnet, "preparar_imagem"), \
+                patch.object(cnn_resnet, "perf_counter", side_effect=[10, 12.5]), \
+                patch.object(cnn_resnet, "gradcam", side_effect=calcular_mapa) as gradcam:
+            carregar.return_value.return_value = np.array([[0.05, 0.8, 0.05, 0.05, 0.05]])
+            resultado = analisar_cnn(foto, checkpoint.name, tempos=tempos)
+        self.assertEqual(resultado.classe, "esca")
+        gradcam.assert_called_once()
+        self.assertEqual(descodificar_imagem(resultado.mapa_atencao).size, foto.size)
+
     def test_rejeicao_nao_transporta_hipotese_de_doenca(self):
         probs = dict(zip(config_cnn().classes, [0.19, 0.2, 0.2, 0.22, 0.19]))
         with tempfile.NamedTemporaryFile() as f, \

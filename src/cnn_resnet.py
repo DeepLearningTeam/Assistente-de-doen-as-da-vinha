@@ -6,6 +6,7 @@ a ordem dos neurónios continua a vir do splits.json original do treino.
 import json
 from functools import lru_cache
 from threading import Lock
+from time import perf_counter
 
 import numpy as np
 from PIL import Image, ImageOps
@@ -117,7 +118,8 @@ def sobrepor_gradcam(imagem, mapa):
     return Image.composite(cores, original, mascara)
 
 
-def prever(imagem, checkpoint):
+def prever(imagem, checkpoint, *, tempos=None):
+    inicio = perf_counter() if tempos is not None else None
     modelo = carregar_modelo(checkpoint)
     classes = carregar_classes()
     # training=False desativa augmentation e dropout, como model.predict da implementação original.
@@ -130,6 +132,9 @@ def prever(imagem, checkpoint):
         raise ErroProjeto("A saída da CNN não corresponde a probabilidades softmax.")
     indice = int(np.argmax(probabilidades))
     recognized = classes[indice] != "Outro" and float(probabilidades[indice]) >= LIMIAR_CONFIANCA
+    if inicio is not None:
+        # A decisão está pronta. O cálculo da sobreposição começa a seguir.
+        tempos["latencia_classificacao_s"] = perf_counter() - inicio
     return {
         "probabilidades": {MAPEAMENTO[c]: float(p) for c, p in zip(classes, probabilidades)},
         "recognized": recognized,

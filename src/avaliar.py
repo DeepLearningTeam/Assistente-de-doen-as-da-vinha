@@ -205,9 +205,10 @@ def avaliar_imagem(args):
                 def calcular():
                     imagem = ler_imagem(foto)
                     chamadas = []
+                    tempos = {}
                     visual = (analisar_vlm(config, imagem, chamadas) if motor == "vlm"
-                              else analisar_cnn(imagem, checkpoints[seed]))
-                    return {"estado": visual.estado, "visual": visual.model_dump(), "chamadas": chamadas}
+                              else analisar_cnn(imagem, checkpoints[seed], tempos=tempos))
+                    return {"estado": visual.estado, "visual": visual.model_dump(), "chamadas": chamadas, **tempos}
 
                 gravar_item(pasta, chave, dados, calcular)
     print(f"Execução guardada em {pasta}.")
