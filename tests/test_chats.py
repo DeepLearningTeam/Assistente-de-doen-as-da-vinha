@@ -100,6 +100,15 @@ class ConversasTest(PastaConversasTest):
         with self.assertRaises(ErroProjeto):
             chats.abrir("../fora")
 
+    def test_ultima_foto_nao_recua_depois_de_uma_rejeicao(self):
+        turnos = [{"com_foto": True, "foto": "FOTO_A"}, {"com_foto": True, "foto": None}, {"com_foto": False}]
+        self.assertIsNone(chats.ultima_foto({"turnos": turnos}))
+
+    def test_ultima_foto_aceita_turnos_antigos_e_ignora_seguimento_textual(self):
+        turnos = [{"foto": "FOTO_A"}, {"com_foto": True, "foto": None}, {"foto": "FOTO_B"}, {"com_foto": False}]
+        self.assertEqual(chats.ultima_foto({"turnos": turnos}), "FOTO_B")
+        self.assertIsNone(chats.ultima_foto(chats.novo_chat()))
+
 
 class InterfaceTest(PastaConversasTest):
     @classmethod
@@ -115,6 +124,13 @@ class InterfaceTest(PastaConversasTest):
                 self.assertIn(config.modelo, texto)
                 self.assertEqual("Embeddings RAG" in texto, config.rag)
                 self.assertEqual("CNN:" in texto, config.gerador == "llm")
+
+    def test_painel_sem_citacoes_nao_atribui_pesquisa(self):
+        for motivo in ("formato", "documento_ausente"):
+            with self.subTest(motivo=motivo):
+                painel = html_fontes({"fontes": [], "motivo": motivo})
+                self.assertIn("A última resposta não tem citações.", painel)
+                self.assertNotIn("pesquisa", painel)
 
     def test_pais_da_fonte_depende_do_catalogo_e_nao_do_cabecalho(self):
         catalogo = {

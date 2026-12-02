@@ -134,10 +134,7 @@ def html_fontes(resposta):
         return SEM_FONTES
     fontes = resposta["fontes"]
     if not fontes:
-        mensagem = "A última resposta não tem citações."
-        if resposta["motivo"] in {"documento_ausente", "similaridade", "evidencia_insuficiente", "citacoes_invalidas", "geracao", "formato"}:
-            mensagem = "A pesquisa não sustentou uma resposta citada."
-        return f'<p class="painel-vazio">{mensagem}</p>'
+        return '<p class="painel-vazio">A última resposta não tem citações.</p>'
     try:
         catalogo = ler_corpus()
     except (OSError, ErroProjeto):

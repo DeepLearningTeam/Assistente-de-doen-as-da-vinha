@@ -114,4 +114,8 @@ def exportar_texto(chat):
 
 
 def ultima_foto(chat):
-    return next((t["foto"] for t in reversed(chat["turnos"]) if t.get("foto")), None)
+    # O último envio com foto pode não ter ficado guardado após uma rejeição.
+    for turno in reversed(chat["turnos"]):
+        if turno.get("com_foto") or turno.get("foto"):
+            return turno.get("foto")
+    return None

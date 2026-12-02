@@ -455,17 +455,16 @@ def responder(pergunta, modo, historico=(), imagem=None, *, config=None, regista
 
     def resultado(estado, texto, **dados):
         if estado == "recusa" and visual is not None and (ambito.usa_imagem or pergunta == PERGUNTA_FOTO):
-            texto = (
-                "Não consigo confirmar a doença apenas por esta fotografia. "
-                "A análise visual é uma hipótese; a pesquisa documental não sustentou uma identificação segura."
-            )
+            texto = f"Não consigo confirmar a doença apenas por esta fotografia. {texto}"
         return Resposta(
             estado=estado, texto=texto, visual=visual, consulta=consulta,
             recuperadas=recuperadas if registar else [], chamadas=chamadas or [], **dados,
         )
 
     if config.rag and not candidatos:
-        return resultado("recusa", RECUSA, motivo="documento_ausente" if fonte_ausente else "similaridade")
+        if fonte_ausente:
+            return resultado("recusa", "O documento pedido não consta das fontes selecionadas.", motivo="documento_ausente")
+        return resultado("recusa", RECUSA, motivo="similaridade")
     usa_imagem = ambito.usa_imagem or pergunta == PERGUNTA_FOTO or (visual is not None and visual.motor == "CNN")
     observacao = visual_contexto if usa_imagem else None
     contexto_resposta = contexto if ambito.seguimento else []
@@ -488,7 +487,7 @@ def responder(pergunta, modo, historico=(), imagem=None, *, config=None, regista
     if not partes_geradas:
         if motivo == "incompleta":
             mensagem = "Não consegui concluir uma resposta útil a esta pergunta. Reformular a pergunta."
-        elif config.rag and motivo in {"citacoes_ausentes", "citacoes_invalidas", "formato"}:
+        elif config.rag and motivo in {"citacoes_ausentes", "citacoes_invalidas"}:
             mensagem = "Não consegui produzir uma resposta devidamente sustentada pelas fontes consultadas."
         elif motivo == "formato":
             mensagem = "Não consegui produzir uma resposta válida a esta pergunta."

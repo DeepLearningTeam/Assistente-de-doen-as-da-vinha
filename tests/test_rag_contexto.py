@@ -140,14 +140,40 @@ class ContextoTest(unittest.TestCase):
     def test_recusa_visual_explica_limite_da_identificacao(self):
         ambito = Ambito(tema="viticultura", seguimento=False, usa_imagem=True, consulta="Que doença tem esta folha?")
         visual = Visual(motor="VLM", estado="ok", classe="esca", confianca=0.85)
+        casos = (
+            ("vlm", "geracao", "Não tenho informação suficiente para responder com segurança."),
+            ("vlm_rag", "geracao", "Não encontro no corpus uma fonte"),
+            ("vlm_rag", "formato", "Não consegui produzir uma resposta válida"),
+        )
+        for modo, motivo, mensagem in casos:
+            with self.subTest(modo=modo, motivo=motivo), \
+                    patch("src.rag.decidir_ambito", return_value=ambito), \
+                    patch("src.rag.analisar_vlm", return_value=visual), \
+                    patch("src.rag.recuperar", return_value=[PASSAGEM]) as pesquisar, \
+                    patch("src.rag.gerar_partes", return_value=([], motivo)):
+                resposta = responder("Que doença tem esta folha?", modo, imagem=Image.new("RGB", (20, 20)))
+                self.assertEqual(pesquisar.call_count, int(modo == "vlm_rag"))
+                self.assertEqual(resposta.estado, "recusa")
+                self.assertEqual(resposta.motivo, motivo)
+                self.assertTrue(resposta.texto.startswith("Não consigo confirmar a doença"))
+                self.assertIn(mensagem, resposta.texto)
+                self.assertNotIn("pesquisa documental", resposta.texto)
+                self.assertEqual(resposta.fontes, [])
+
+    def test_recusa_visual_quando_documento_ausente_explica_omissao_da_pesquisa(self):
+        pergunta = "Segundo o Edital 2/2025, que doença apresenta esta folha?"
+        ambito = Ambito(tema="viticultura", seguimento=False, usa_imagem=True, consulta=pergunta)
+        visual = Visual(motor="VLM", estado="ok", classe="esca", confianca=0.85)
         with patch("src.rag.decidir_ambito", return_value=ambito), \
                 patch("src.rag.analisar_vlm", return_value=visual), \
-                patch("src.rag.recuperar", return_value=[PASSAGEM]), \
-                patch("src.rag.gerar_partes", return_value=([], "geracao")):
-            resposta = responder("Que doença tem esta folha?", "vlm_rag", imagem=Image.new("RGB", (20, 20)))
+                patch("src.rag.ler_corpus", return_value={}), \
+                patch("src.rag.recuperar") as pesquisar:
+            resposta = responder(pergunta, "vlm_rag", imagem=Image.new("RGB", (20, 20)))
+        pesquisar.assert_not_called()
         self.assertEqual(resposta.estado, "recusa")
-        self.assertIn("Não consigo confirmar a doença", resposta.texto)
-        self.assertEqual(resposta.fontes, [])
+        self.assertEqual(resposta.motivo, "documento_ausente")
+        self.assertIn("O documento pedido não consta das fontes selecionadas.", resposta.texto)
+        self.assertNotIn("pesquisa documental", resposta.texto)
 
 
 if __name__ == "__main__":
