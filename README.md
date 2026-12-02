@@ -152,7 +152,7 @@ Sem fotografia, os quatro modos aceitam texto e não carregam a CNN. Para voltar
 
 As conversas são guardadas automaticamente após cada resposta em `runs/chats/`.
 
-Nos modos RAG, as citações junto à resposta apontam para o URL da fonte com a indicação da página (`#page=N`). O painel lateral mostra o título, a entidade, a data e um excerto curto. A hipótese visual aparece em separado e não confirma um diagnóstico. Nos modos CNN, imagens classificadas como `Outro` ou com baixa confiança são rejeitadas; os detalhes estão no [protocolo](PROTOCOLO.md#9-configuração).
+Nos modos RAG, as citações junto à resposta apontam para o URL da fonte com a indicação da página (`#page=N`). O painel lateral mostra o título, a entidade, a data, um excerto curto e o código de origem quando registado em `data/corpus.csv`. A hipótese visual aparece em separado e não confirma um diagnóstico. Nos modos CNN, imagens classificadas como `Outro` ou com baixa confiança são rejeitadas; os detalhes estão no [protocolo](PROTOCOLO.md#9-configuração).
 
 ## 4. Avaliação
 

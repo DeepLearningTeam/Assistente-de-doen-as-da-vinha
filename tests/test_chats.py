@@ -10,7 +10,7 @@ import httpx
 from fastapi import FastAPI
 from gradio.state_holder import SessionState
 
-from app.app import chat_gradio, criar_app, criar_tema, html_modelos
+from app.app import chat_gradio, criar_app, criar_tema, html_fontes, html_modelos
 from src import chats
 from src.apoio import ErroProjeto
 from src.config import carregar_config
@@ -115,6 +115,27 @@ class InterfaceTest(PastaConversasTest):
                 self.assertIn(config.modelo, texto)
                 self.assertEqual("Embeddings RAG" in texto, config.rag)
                 self.assertEqual("CNN:" in texto, config.gerador == "llm")
+
+    def test_pais_da_fonte_depende_do_catalogo_e_nao_do_cabecalho(self):
+        catalogo = {
+            "D08": {"pais_origem": "BR"}, "D02": {"pais_origem": "PT"}, "D19": {"pais_origem": "INT"},
+            "D20": {"pais_origem": "ES"}, "D21": {"pais_origem": ""}, "D22": {},
+        }
+        resposta = conversa_exemplo()["turnos"][0]["resposta"]
+        fonte = resposta["fontes"][0]
+        casos = {"D08": "BR", "D02": "PT", "D19": "INT", "D20": "ES",
+                 "D21": None, "D22": None, "D99": None}
+        with patch("app.app.ler_corpus", return_value=catalogo):
+            for doc, origem_exibida in casos.items():
+                with self.subTest(doc=doc):
+                    cabecalho = "Sintomas foliares" if doc == "D08" else "Brasil"
+                    painel = html_fontes({**resposta, "fontes": [{**fonte, "doc": doc, "contexto": cabecalho}]})
+                    if origem_exibida is None:
+                        self.assertNotIn("Fonte:", painel)
+                    else:
+                        self.assertIn(f"Fonte: {origem_exibida} · Fonte histórica</div>", painel)
+                        self.assertEqual(painel.count("Fonte:"), 1)
+                    self.assertIn(f"{doc}, p. 6", painel)
 
     def test_modo_e_modelo_de_cada_resposta_persistem_ao_alternar(self):
         chat = conversa_exemplo()

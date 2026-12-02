@@ -12,6 +12,7 @@ import gradio as gr
 from src import chats
 from src.apoio import ErroProjeto, RAIZ, agora
 from src.config import MODOS, carregar_config
+from src.corpus import ler_corpus
 from src.imagem import CLASSES, LIMITE_BYTES, FotoInvalida, codificar_imagem, config_cnn, descodificar_imagem, ler_imagem
 from src.rag import PERGUNTA_FOTO, responder
 
@@ -137,13 +138,18 @@ def html_fontes(resposta):
         if resposta["motivo"] in {"documento_ausente", "similaridade", "evidencia_insuficiente", "citacoes_invalidas", "geracao", "formato"}:
             mensagem = "A pesquisa não sustentou uma resposta citada."
         return f'<p class="painel-vazio">{mensagem}</p>'
+    try:
+        catalogo = ler_corpus()
+    except (OSError, ErroProjeto):
+        catalogo = {}
     cartoes = []
     for fonte in fontes:
         rotulo = html.escape(rotulo_fonte(fonte))
         url = url_fonte(fonte)
         link = f'<a href="{html.escape(url, quote=True)}" target="_blank" rel="noopener noreferrer">Ver fonte ↗</a>' if url else ""
         antigo = fonte["data"][:4].isdigit() and date.today().year - int(fonte["data"][:4]) >= 5
-        contexto = ["Brasil"] if fonte["contexto"] == "Brasil" else []
+        origem = catalogo.get(fonte["doc"], {}).get("pais_origem") or ""
+        contexto = [f"Fonte: {origem}"] if origem.strip() else []
         if antigo:
             contexto.append("Fonte histórica")
         notas = f'<div class="notas-fonte">{html.escape(" · ".join(contexto))}</div>' if contexto else ""

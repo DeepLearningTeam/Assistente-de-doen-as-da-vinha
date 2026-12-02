@@ -19,7 +19,6 @@ PASTA_PDF = RAIZ / "data/docs"
 ESTADOS_INDICE = {"sim", "condicional"}
 # Estes documentos do Grupo 2 são reservados mesmo que o CSV seja editado por engano.
 HOLDOUT = {"D10", "D11", "D12", "D14"}
-BRASIL = {"D07", "D08", "D13", "D14", "D15"}
 
 
 def ler_corpus():
@@ -180,7 +179,6 @@ def extrair_passagens(config, ocr):
                         "id": f"{doc}:{numero}:{ordem}", "doc": doc, "pagina": numero,
                         "data": fonte["data"], "titulo": fonte["titulo"],
                         "entidade": fonte["entidade"], "url": fonte["url"],
-                        "contexto": "Brasil" if doc in BRASIL else "Portugal / orientação geral",
                         "texto": trecho,
                     })
             resumo = {
