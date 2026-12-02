@@ -319,10 +319,12 @@ def criar_app():
                 modelos = modelos_modo(modo_escolhido, config)
                 resposta = responder(texto, modo_escolhido, chat["turnos"], imagem, config=config, nova_foto=nova_foto)
                 dados = resposta.model_dump(exclude={"chamadas", "recuperadas", "consulta"})
-                usa_foto = resposta.visual is not None and resposta.visual.estado != "rejeitada"
+                foto_analisada = resposta.visual is not None
+                guardar_foto = foto_analisada and resposta.visual.estado != "rejeitada"
                 turno = {
                     "pergunta": (texto or "").strip() or PERGUNTA_FOTO, "modo": modo_escolhido,
-                    "com_foto": imagem is not None, "nova_foto": nova_foto, "foto": imagem_b64 if usa_foto else None,
+                    "com_foto": imagem is not None, "nova_foto": nova_foto and foto_analisada,
+                    "foto": imagem_b64 if guardar_foto else None,
                     "resposta": dados,
                     "modelos": modelos, "criado": agora(),
                 }
@@ -335,6 +337,8 @@ def criar_app():
                     aviso = "Conversa guardada automaticamente."
                 except (ErroProjeto, OSError) as erro:
                     aviso = f"Resposta recebida, mas não foi possível guardar a conversa. {erro}"
+                if imagem is not None and not foto_analisada:
+                    aviso += " A fotografia não foi analisada neste pedido."
                 yield mostrar(chat, aviso)
             except FotoInvalida as erro:
                 yield {estado_ui: aviso_html(str(erro), erro=True)}

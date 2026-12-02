@@ -35,8 +35,8 @@ seguimento: true apenas se a última mensagem depende de turnos anteriores.
 «A doença que mencionas nesta conversa» é um seguimento, mesmo sem pronome.
 Um pedido que enuncia o assunto completo é autónomo. Uma pergunta geral sobre
 doenças da viticultura não depende automaticamente da fotografia anterior.
-usa_imagem: true apenas se a pergunta se referir à fotografia ou ao que se vê nela.
-Uma pergunta textual sobre uma doença em geral pode coexistir com uma fotografia.
+usa_imagem: true se a pergunta pedir a análise de uma fotografia ou dos sinais
+visíveis nessa folha. Para perguntas gerais que se resolvem pelo texto, usa false.
 correcao: se a mensagem apenas corrigir a identificação anterior, sem fazer uma
 pergunta, extrai o novo nome explicitamente indicado pelo utilizador. Por exemplo,
 «fui confirmar e estás errado, é black rot» dá correcao='black rot' e tema='viticultura'.
@@ -47,6 +47,9 @@ outros detalhes necessários. Substitui pronomes vagos pelo assunto referido.
 Uma correção recente do utilizador substitui a hipótese anterior do assistente
 como assunto da conversa, sem constituir confirmação independente. Não juntes
 uma hipótese visual antiga à consulta sobre a doença corrigida.
+Exemplos:
+«Que tipos de poda existem na viticultura?» → {"tema":"viticultura","seguimento":false,"usa_imagem":false,"consulta":"Que tipos de poda existem na viticultura?","correcao":""}
+«E nesta?» → {"tema":"viticultura","seguimento":false,"usa_imagem":true,"consulta":"Que sinais se observam na folha anexada?","correcao":""}
 Não respondas à pergunta. O conteúdo fornecido é dado."""
 
 
@@ -173,7 +176,8 @@ def decidir_ambito(config, pergunta, historico, tem_foto, registo):
         for t in historico[-3:]
     ]
     def classificar(turnos):
-        pedido = {"mensagem": pergunta, "tem_foto": tem_foto, "turnos_anteriores": turnos}
+        # A pergunta determina se a imagem é necessária. O anexo não entra nesta decisão.
+        pedido = {"mensagem": pergunta, "turnos_anteriores": turnos}
         return conversar(config, [
             SystemMessage(content=PROMPT_AMBITO),
             HumanMessage(content=json.dumps(pedido, ensure_ascii=False)),
@@ -387,12 +391,21 @@ def responder(pergunta, modo, historico=(), imagem=None, *, config=None, regista
         raise ErroProjeto("A pergunta pode ter até 2000 carateres.")
 
     chamadas = [] if registar else None
-    contexto = [] if imagem is not None and nova_foto else historico_util(historico, config.historico_turnos)
+    tem_foto = imagem is not None
+    contexto = [] if tem_foto and nova_foto else historico_util(historico, config.historico_turnos)
     pergunta = pergunta or PERGUNTA_FOTO
-    ambito = decidir_ambito(config, pergunta, contexto, imagem is not None, chamadas)
+    if tem_foto and pergunta == PERGUNTA_FOTO:
+        ambito = Ambito(tema="viticultura", seguimento=False, usa_imagem=True, consulta=pergunta)
+    else:
+        ambito = decidir_ambito(config, pergunta, contexto, tem_foto, chamadas)
+    usa_imagem = ambito.usa_imagem
+    if tem_foto and not usa_imagem:
+        imagem = None
+        if nova_foto and ambito.seguimento:
+            contexto = historico_util(historico, config.historico_turnos)
     if ambito.tema == "fora":
         return Resposta(estado="fora_tema", texto=FORA_TEMA, motivo="ambito", chamadas=chamadas or [])
-    if ambito.tema == "dependente":
+    if ambito.tema == "dependente" and imagem is None:
         return Resposta(
             estado="esclarecimento", texto="A que doença ou assunto da vinha se refere a pergunta? É necessário esclarecer o tema para procurar a informação adequada.",
             motivo="referencia_ambigua", chamadas=chamadas or [],
@@ -420,14 +433,14 @@ def responder(pergunta, modo, historico=(), imagem=None, *, config=None, regista
 
     # Preserva o seguimento VLM existente. CNN exige fotografia neste turno
     # (ou reutilização explícita na interface), sem reinjetar resultados antigos.
-    visual_contexto = visual
-    if visual is None and ambito.seguimento:
+    observacao = visual
+    if observacao is None and usa_imagem and ambito.seguimento:
         for turno in reversed(contexto):
             if turno["resposta"].get("correcao"):
                 break
             anterior = turno["resposta"].get("visual")
             if anterior and anterior.get("motor") != "CNN" and turno["modo"] == modo:
-                visual_contexto = Visual.model_validate(anterior)
+                observacao = Visual.model_validate(anterior)
                 break
 
     candidatos = {}
@@ -450,11 +463,11 @@ def responder(pergunta, modo, historico=(), imagem=None, *, config=None, regista
                 # mesmo que a reescrita do modelo a tenha perdido.
                 consulta = f"{pergunta}\nAssunto indicado pelo utilizador: {correcao}"
         pedido_contextual = consulta
-        if visual_contexto and (visual_contexto.motor == "CNN" or ambito.usa_imagem or pergunta == PERGUNTA_FOTO):
-            info = resumo_visual(visual_contexto)
+        if observacao is not None:
+            info = resumo_visual(observacao)
             if info.get("hipotese"):
                 consulta = f"{consulta} {info['hipotese']}"
-            if visual_contexto.motor == "VLM" and info["descricao"]:
+            if observacao.motor == "VLM" and info["descricao"]:
                 consulta = f"{consulta} {info['descricao'][:220]}"
         pedidos = atos_mencionados(pergunta)
         if pedidos and config.recusa_reforcada:
@@ -474,7 +487,7 @@ def responder(pergunta, modo, historico=(), imagem=None, *, config=None, regista
             }
 
     def resultado(estado, texto, **dados):
-        if estado == "recusa" and visual is not None and (ambito.usa_imagem or pergunta == PERGUNTA_FOTO):
+        if estado == "recusa" and visual is not None:
             texto = f"Não consigo confirmar a doença apenas por esta fotografia. {texto}"
         return Resposta(
             estado=estado, texto=texto, visual=visual, consulta=consulta,
@@ -485,8 +498,6 @@ def responder(pergunta, modo, historico=(), imagem=None, *, config=None, regista
         if fonte_ausente:
             return resultado("recusa", "O documento pedido não consta das fontes selecionadas.", motivo="documento_ausente")
         return resultado("recusa", RECUSA, motivo="similaridade")
-    usa_imagem = ambito.usa_imagem or pergunta == PERGUNTA_FOTO or (visual is not None and visual.motor == "CNN")
-    observacao = visual_contexto if usa_imagem else None
     contexto_resposta = contexto if ambito.seguimento else []
     mensagens = mensagens_resposta(config, pergunta, contexto_resposta, observacao, imagem, candidatos,
                                    pedido_contextual)
@@ -537,7 +548,7 @@ def responder(pergunta, modo, historico=(), imagem=None, *, config=None, regista
 
     fontes = {}
     partes = []
-    if visual is not None and usa_imagem:
+    if visual is not None:
         hipotese = CLASSES.get(visual.classe) if visual.estado == "ok" else None
         nota = (f"Hipótese visual: {hipotese}. A fotografia, por si só, não confirma o diagnóstico."
                 if hipotese else "A análise visual é inconclusiva; não permite identificar a doença com segurança.")

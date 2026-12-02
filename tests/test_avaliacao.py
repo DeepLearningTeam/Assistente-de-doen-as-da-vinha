@@ -692,10 +692,24 @@ class PercursosAvaliacao(unittest.TestCase):
             resposta = rag.Resposta(estado="resposta", texto="É uma hipótese.", partes=[
                 {"texto": "É uma hipótese.", "fontes": [], "trechos": []},
             ])
+
+            def resposta_ensaio(pergunta, modo, **kwargs):
+                chamadas = []
+                multimodal = {"papel": "human", "conteudo": [pergunta, "[fotografia]"]}
+                if modo.startswith("vlm"):
+                    chamadas.append({"etapa": "analise_visual", "mensagens": [multimodal]})
+                if modo == "vlm_rag":
+                    chamadas.append({"etapa": "revisao", "mensagens": [multimodal]})
+                else:
+                    chamadas.append({"etapa": "geracao", "mensagens": [
+                        {"papel": "human", "conteudo": f"{pergunta} [fotografia]"},
+                    ]})
+                return resposta.model_copy(update={"chamadas": chamadas})
+
             with patch.object(avaliar, "RUNS", raiz), patch.object(avaliar, "config_cnn", return_value=cfg_cnn), \
                     patch.object(avaliar, "digest_modelo", return_value="digest de ensaio"), \
                     patch.object(avaliar, "descrever_colecao", return_value={"pontos": 1}), \
-                    patch.object(avaliar, "responder", return_value=resposta) as responder:
+                    patch.object(avaliar, "responder", side_effect=resposta_ensaio) as responder:
                 avaliar.avaliar_respostas_imagem(args)
             chamadas = responder.call_args_list
             self.assertEqual([c.args[1] for c in chamadas], modos)
@@ -708,7 +722,9 @@ class PercursosAvaliacao(unittest.TestCase):
             self.assertEqual(len(ficheiros), 4)
             itens = [json.loads(f.read_text()) for f in ficheiros]
             self.assertEqual({i["imagem_sha256"] for i in itens}, {sha256(foto)})
-            self.assertEqual({i["modo"] for i in itens if i["imagem_na_geracao_final"]}, {"vlm", "vlm_rag"})
+            self.assertEqual({i["modo"]: i["imagem_na_geracao_final"] for i in itens}, {
+                "llm_cnn": False, "llm_cnn_rag": False, "vlm": False, "vlm_rag": True,
+            })
             manifesto = json.loads((raiz / "foto/execucao.json").read_text())
             with patch.object(metricas, "carregar", return_value=(manifesto, itens)):
                 metricas.preparar_anotacao("foto", raiz / "anotacoes")
@@ -738,6 +754,22 @@ class PercursosAvaliacao(unittest.TestCase):
                     patch.object(avaliar, "digest_modelo", return_value="ensaio"), \
                     patch.object(avaliar, "responder", return_value=rag.Resposta(estado="recusa", texto="Ensaio")):
                 avaliar.avaliar_respostas_imagem(args)
+            item_guardado = apoio.ler_json(Path(tmp) / "vlm/itens/vlm.json")
+            self.assertIs(item_guardado["imagem_na_geracao_final"], False)
+
+    def test_erro_formato_deixa_indeterminado_se_foto_chegou_a_geracao(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            raiz = Path(tmp)
+            foto = raiz / "folha.png"
+            Image.new("RGB", (8, 8), "green").save(foto)
+            args = argparse.Namespace(foto=foto, pergunta="Folha?", execucao="vlm", condicoes=["vlm"])
+            with patch.object(avaliar, "RUNS", raiz), \
+                    patch.object(avaliar, "digest_modelo", return_value="ensaio"), \
+                    patch.object(avaliar, "responder", side_effect=avaliar.ErroFormato("Resposta inválida")):
+                avaliar.avaliar_respostas_imagem(args)
+            item_guardado = apoio.ler_json(raiz / "vlm/itens/vlm.json")
+            self.assertEqual(item_guardado["estado"], "erro_formato")
+            self.assertIsNone(item_guardado["imagem_na_geracao_final"])
 
 
 if __name__ == "__main__":

@@ -16,7 +16,7 @@ from src import chats
 from src.apoio import ErroProjeto
 from src.config import carregar_config
 from src.imagem import Visual
-from src.rag import Resposta
+from src.rag import Resposta, historico_util
 
 
 def conversa_exemplo():
@@ -210,6 +210,33 @@ class InterfaceTest(PastaConversasTest):
         turnos = chats.abrir(envio["id"])["turnos"]
         self.assertEqual([t["nova_foto"] for t in turnos], [True, False])
         self.assertTrue(all(t["com_foto"] and t["foto"] for t in turnos))
+
+    def test_fotografia_ignorada_preserva_o_caso_e_impede_reutilizacao(self):
+        evento = self.eventos["enviar_turno"]
+        estado = evento.outputs[0]
+        caminho_a = Path(self.pasta.name) / "folha.png"
+        caminho_b = Path(self.pasta.name) / "outra.png"
+        Image.new("RGB", (12, 8), "green").save(caminho_a)
+        Image.new("RGB", (12, 8), "red").save(caminho_b)
+        visual = Resposta(
+            estado="resposta", texto="Hipótese de esca.",
+            visual=Visual(motor="VLM", estado="ok", classe="esca", confianca=0.8),
+        )
+        textual = Resposta(estado="resposta", texto="Uma resposta sobre a poda.")
+        with patch("app.app.responder", side_effect=[visual, textual, textual]) as responder:
+            primeiro = list(evento.fn(chats.novo_chat(), "Que doença é esta?", str(caminho_a), "vlm", False))[-1][estado]
+            segundo = list(evento.fn(primeiro, "Quando se poda?", str(caminho_b), "vlm", False))[-1]
+            guardado = chats.abrir(segundo[estado]["id"])
+            list(evento.fn(guardado, "E como se faz?", None, "vlm", True))
+
+        self.assertIn("A fotografia não foi analisada neste pedido.", segundo[evento.outputs[9]])
+        self.assertFalse(segundo[evento.outputs[6]]["visible"])
+        self.assertEqual(historico_util(guardado["turnos"], 6), guardado["turnos"])
+        ultimo = guardado["turnos"][-1]
+        self.assertTrue(ultimo["com_foto"])
+        self.assertFalse(ultimo["nova_foto"])
+        self.assertIsNone(ultimo["foto"])
+        self.assertIsNone(responder.call_args.args[3])
 
     def test_falha_de_gravacao_preserva_resposta_na_sessao(self):
         evento = self.eventos["enviar_turno"]

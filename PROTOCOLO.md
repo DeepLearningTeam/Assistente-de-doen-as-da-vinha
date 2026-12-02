@@ -16,8 +16,9 @@ Identificar hipóteses numa folha de videira e responder a perguntas de viticult
 
 ```mermaid
 flowchart TD
-    A["Pergunta e fotografia opcional"] --> B{"Modo selecionado"}
-    B --> C["CNN e Qwen3"]
+    A["Pergunta e fotografia opcional"] --> K["Âmbito do pedido e necessidade de analisar a imagem"]
+    K --> B{"Modo selecionado"}
+    B --> C["Qwen3 e CNN quando aplicável"]
     B --> D["Qwen2.5-VL"]
     C --> E{"RAG ativo"}
     D --> E
@@ -28,7 +29,7 @@ flowchart TD
     H --> I
 ```
 
-| Condição | Gerador | Análise da fotografia, quando existe | Recuperação |
+| Condição | Gerador | Análise da fotografia, quando pedida | Recuperação |
 |---|---|---|---|
 | `llm_cnn` | Qwen3 | CNN | Não |
 | `llm_rag_sem_limiar` | Qwen3 | CNN | RAG sem corte nem verificação reforçada |
@@ -36,13 +37,13 @@ flowchart TD
 | `vlm` | Qwen2.5-VL | VLM | Não |
 | `vlm_rag` | Qwen2.5-VL | VLM | RAG com corte e verificação reforçada |
 
-Sem fotografia, as cinco condições aceitam texto e a CNN não intervém. A condição `llm_rag_sem_limiar` é experimental e não aparece na interface. Pode recusar quando não recupera passagens ou a geração falha.
+As cinco condições aceitam perguntas textuais, mesmo com uma fotografia anexada. A análise visual é aplicada aos pedidos sobre a imagem e aos envios apenas com fotografia. A condição `llm_rag_sem_limiar` é experimental e não aparece na interface. Pode recusar quando não recupera passagens ou a geração falha.
 
 A comparação textual principal utiliza as três condições LLM com as mesmas perguntas, sem fotografia e com histórico vazio por item. Os dois modos VLM também podem ser avaliados nas mesmas perguntas. `avaliar imagem` compara classificação CNN/VLM no mesmo split. `avaliar respostas-imagem` compara, por predefinição, as respostas dos quatro modos à mesma pergunta e fotografia, com o mesmo hash e sem histórico; `--condicoes` permite selecionar um subconjunto.
 
 Todos os modos partilham um único prompt de sistema em português de Portugal, com registo formal e impessoal, e o esquema e limite de resposta da secção 9. O sistema permite conhecimento próprio quando não existem passagens e exige evidência documental quando são fornecidas.
 
-Nos pares com e sem RAG, o LLM recebe a mesma hipótese e probabilidades da CNN, sem fotografia nem sinais observados, pelo que apresenta eventuais sintomas como sinais gerais a confirmar. Cada modo VLM analisa a mesma fotografia numa chamada própria com o mesmo procedimento. A geração final recebe a fotografia e a hipótese, o estado e a descrição resultantes dessa chamada. As diferenças de configuração dentro de cada par ficam na recuperação, citações e recusa.
+Nos pedidos que usam a fotografia, o LLM recebe a mesma hipótese e probabilidades da CNN com e sem RAG, sem fotografia nem sinais observados, pelo que apresenta eventuais sintomas como sinais gerais a confirmar. Cada modo VLM analisa a mesma fotografia numa chamada própria com o mesmo procedimento. A geração final recebe a fotografia e a hipótese, o estado e a descrição resultantes dessa chamada. As diferenças de configuração dentro de cada par ficam na recuperação, citações e recusa.
 
 Reparações e revisões preservam o sistema comum, com instruções adicionais em mensagens de contexto. As etapas auxiliares de âmbito e observação visual mantêm parâmetros próprios. A comparação CNN/LLM com VLM envolve modelos e representações visuais diferentes.
 

@@ -269,11 +269,20 @@ def avaliar_respostas_imagem(args):
         dados = {
             "tipo": "resposta_imagem", "modo": modo, "pergunta": args.pergunta,
             "imagem_sha256": sha256(args.foto), "historico": [],
-            "imagem_na_geracao_final": config.gerador == "vlm",
+            "imagem_na_geracao_final": None,
         }
         def calcular():
-            return responder(args.pergunta, modo, imagem=imagem, historico=(),
-                             config=config, registar=True).model_dump()
+            resposta = responder(args.pergunta, modo, imagem=imagem, historico=(), config=config, registar=True)
+            etapas_geracao = {"geracao", "completar_resposta", "revisao"}
+            mensagens_geracao = (
+                mensagem for chamada in resposta.chamadas if chamada["etapa"] in etapas_geracao
+                for mensagem in chamada["mensagens"]
+            )
+            tem_foto = any(
+                m["papel"] == "human" and isinstance(m["conteudo"], list) and "[fotografia]" in m["conteudo"]
+                for m in mensagens_geracao
+            )
+            return {**resposta.model_dump(), "imagem_na_geracao_final": tem_foto}
         gravar_item(pasta, modo, dados, calcular)
     print(f"Respostas guardadas em {pasta}; comparar por avaliação humana.")
 

@@ -129,6 +129,47 @@ class ContextoTest(unittest.TestCase):
         self.assertEqual(resultado.tema, "fora")
         modelo.assert_called_once()
 
+    def test_anexo_irrelevante_nao_altera_o_percurso_textual(self):
+        pergunta = "Quando se deve podar a videira?"
+        ambito = Ambito(tema="viticultura", seguimento=False, usa_imagem=False, consulta=pergunta)
+        imagem = Image.new("RGB", (20, 20))
+        for modo in ("llm_cnn", "llm_cnn_rag", "vlm", "vlm_rag"):
+            config = carregar_config(modo)
+            partes = [Parte("Resposta sobre a poda.", [1] if config.rag else [])]
+            with self.subTest(modo=modo), \
+                    patch("src.rag.conversar", return_value=ambito) as classificar, \
+                    patch("src.rag.analisar_cnn") as cnn, patch("src.rag.analisar_vlm") as vlm, \
+                    patch("src.rag.recuperar", return_value=[PASSAGEM]) as pesquisar, \
+                    patch("src.rag.gerar_partes", return_value=(partes, "")) as gerar, \
+                    patch("src.rag.confirmar_suporte", return_value=True):
+                sem_foto = responder(pergunta, modo, config=config)
+                com_foto = responder(pergunta, modo, imagem=imagem, config=config)
+                self.assertEqual(sem_foto, com_foto)
+                self.assertEqual(com_foto.estado, "resposta")
+                self.assertIsNone(com_foto.visual)
+                cnn.assert_not_called()
+                vlm.assert_not_called()
+                self.assertEqual(classificar.call_args_list[0].args[1], classificar.call_args_list[1].args[1])
+                self.assertEqual(gerar.call_args_list[0].args[1], gerar.call_args_list[1].args[1])
+                self.assertIsInstance(gerar.call_args.args[1][-1].content, str)
+                self.assertEqual([c.args[1] for c in pesquisar.call_args_list], [pergunta, pergunta] if config.rag else [])
+
+    def test_envio_so_com_fotografia_passa_pela_analise_e_pode_ser_rejeitado(self):
+        imagem = Image.new("RGB", (20, 20))
+        for modo in ("llm_cnn", "llm_cnn_rag", "vlm", "vlm_rag"):
+            motor = "VLM" if modo.startswith("vlm") else "CNN"
+            visual = Visual(motor=motor, estado="rejeitada")
+            analisador = "analisar_vlm" if motor == "VLM" else "analisar_cnn"
+            with self.subTest(modo=modo), patch("src.rag.decidir_ambito") as decidir, \
+                    patch(f"src.rag.{analisador}", return_value=visual) as analisar, \
+                    patch("src.rag.recuperar") as pesquisar, patch("src.rag.gerar_partes") as gerar:
+                resposta = responder("", modo, imagem=imagem)
+                self.assertEqual(resposta.estado, "imagem_rejeitada")
+                analisar.assert_called_once()
+                decidir.assert_not_called()
+                pesquisar.assert_not_called()
+                gerar.assert_not_called()
+
     def test_falta_de_fontes_continua_a_causar_recusa(self):
         ambito = Ambito(tema="viticultura", seguimento=True, usa_imagem=False, consulta="Como tratar black rot?")
         with patch("src.rag.decidir_ambito", return_value=ambito), patch("src.rag.recuperar", return_value=[]):

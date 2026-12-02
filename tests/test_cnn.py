@@ -291,15 +291,15 @@ class LigacaoAssistenteCNN(unittest.TestCase):
             recuperar.assert_not_called()
             gerar.assert_not_called()
 
-    def test_cnn_chega_ao_llm_e_consulta_rag_mesmo_sem_flag_usa_imagem(self):
-        ambito = rag.Ambito(tema="viticultura", seguimento=False, usa_imagem=False, consulta="Que sinais devo confirmar?")
+    def test_cnn_chega_ao_llm_e_consulta_rag_quando_o_pedido_e_visual(self):
+        ambito = rag.Ambito(tema="viticultura", seguimento=False, usa_imagem=True, consulta="Que sinais devo confirmar nesta folha?")
         for modo in ("llm_cnn", "llm_cnn_rag"):
             cfg = carregar_config(modo)
             with self.subTest(modo=modo), patch.object(rag, "decidir_ambito", return_value=ambito), \
                  patch.object(rag, "analisar_cnn", return_value=self.visual), \
                  patch.object(rag, "recuperar", return_value=[]) as recuperar, \
                  patch.object(rag, "gerar_partes", return_value=([rag.Parte("É uma hipótese.", [])], "")) as gerar:
-                r = rag.responder("Que sinais devo confirmar?", modo, imagem=self.imagem, config=cfg)
+                r = rag.responder(ambito.consulta, modo, imagem=self.imagem, config=cfg)
             if cfg.rag:
                 self.assertIn("Mancha-das-folhas (leaf blight)", recuperar.call_args.args[1])
                 self.assertNotIn("míldio", r.consulta.lower())
