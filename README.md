@@ -152,13 +152,13 @@ Sem fotografia, os quatro modos aceitam texto e não carregam a CNN. A opção *
 
 As conversas são guardadas automaticamente após cada resposta em `runs/chats/`.
 
-Nos modos RAG, as citações junto à resposta apontam para o URL da fonte com a indicação da página (`#page=N`). O painel lateral mostra o título, a entidade, a data, um excerto curto e o código de origem quando registado em `data/corpus.csv`. A hipótese visual aparece em separado e não confirma um diagnóstico. Nos modos CNN, imagens classificadas como `Outro` ou com baixa confiança são rejeitadas; os detalhes estão no [protocolo](PROTOCOLO.md#9-configuração).
+Nos modos RAG, as citações junto de cada afirmação apontam para o URL da fonte com a indicação da página (`#page=N`). O painel lateral mostra o título, a entidade, a data, um excerto curto e o código de origem quando registado em `data/corpus.csv`. A hipótese visual aparece em separado e não confirma um diagnóstico. Nos modos CNN, imagens classificadas como `Outro` ou com baixa confiança são rejeitadas; os detalhes estão no [protocolo](PROTOCOLO.md#9-configuração).
 
 ## 4. Avaliação
 
 ### 4.1. Avaliar respostas de texto
 
-A comparação textual principal inclui `llm_cnn`, `llm_rag_sem_limiar` e `llm_cnn_rag`, com as mesmas perguntas, sem fotografia e com histórico vazio em cada item. As três condições usam o mesmo LLM, prompt de sistema, instruções gerais, esquema JSON (`primeira`, `segunda`, `resposta`) e limite `max_resposta_tokens` de `configs/base.yaml` (atualmente 1000 tokens). Sem RAG, os dois campos de seleção de passagens são 0; com RAG, identificam as fontes da resposta. As condições diferem na recuperação, nas citações e na recusa. A CNN não intervém. O CSV de referência fica no registo e não entra no prompt. Para um ensaio curto e para a execução de referência, utilizar nomes diferentes em `--execucao`.
+A comparação textual principal inclui `llm_cnn`, `llm_rag_sem_limiar` e `llm_cnn_rag`, com as mesmas perguntas, sem fotografia e com histórico vazio em cada item. As três condições usam o mesmo LLM, prompt de sistema, instruções gerais, esquema JSON (`primeira`, `segunda`, `resposta`) e limite `max_resposta_tokens` de `configs/base.yaml` (atualmente 1000 tokens). Em RAG, cada afirmação identifica em `resposta` os números das passagens que cita. As condições diferem na recuperação, nas citações e na recusa. A CNN não intervém. O CSV de referência fica no registo e não entra no prompt. Para um ensaio curto e para a execução de referência, utilizar nomes diferentes em `--execucao`.
 
 **Windows PowerShell**
 

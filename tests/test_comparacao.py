@@ -36,8 +36,8 @@ class ComparacaoGeracao(unittest.TestCase):
                         patch.object(rag, "analisar_cnn") as cnn, \
                         patch.object(rag, "confirmar_suporte", return_value=True), \
                         patch("src.modelos.cliente_chat") as cliente:
-                    geracao = {"primeira": 1 if config.rag else 0, "segunda": 0,
-                               "resposta": "O fungo pode entrar por feridas de poda."}
+                    geracao = {"primeira": 0, "segunda": 0,
+                               "resposta": "O fungo pode entrar por feridas de poda." + (" [1]" if config.rag else "")}
                     cliente.return_value.bind.return_value.invoke.return_value = SimpleNamespace(
                         content=json.dumps(geracao),
                     )
@@ -89,7 +89,8 @@ class ComparacaoGeracao(unittest.TestCase):
             for etapa in ("geracao", "completar_resposta", "revisao"):
                 with self.subTest(modo=modo, etapa=etapa), patch.object(rag, "conversar") as modelo:
                     modelo.return_value = rag.GeracaoDocumental(
-                        primeira=1 if config.rag else 0, segunda=0, resposta="Uma resposta de ensaio.",
+                        primeira=0, segunda=0,
+                        resposta="Uma resposta de ensaio." + (" [1]" if config.rag else ""),
                     )
                     partes, motivo = rag.gerar_partes(config, [], {1: PASSAGEM}, None, etapa=etapa)
                 self.assertTrue(partes)
@@ -112,7 +113,8 @@ class ComparacaoGeracao(unittest.TestCase):
                     patch.object(rag, "confirmar_suporte", return_value=True), \
                     patch("src.modelos.cliente_chat") as cliente:
                 cliente.return_value.bind.return_value.invoke.return_value = SimpleNamespace(content=json.dumps({
-                    "primeira": 1 if config.rag else 0, "segunda": 0, "resposta": "Ensaio.",
+                    "primeira": 0, "segunda": 0,
+                    "resposta": "Ensaio." + (" [1]" if config.rag else ""),
                 }))
                 resposta = rag.responder("Que sinais se observam?", modo, imagem=imagem, config=config)
             self.assertEqual(resposta.estado, "resposta")

@@ -52,8 +52,8 @@ def modelo_ensaio(config, mensagens, esquema, **kwargs):
         return rag.Ambito(tema="viticultura", seguimento=False, usa_imagem=False,
                           consulta=pedido["mensagem"])
     if esquema is rag.GeracaoDocumental:
-        return rag.GeracaoDocumental(primeira=1 if config.rag else 0, segunda=0,
-                                     resposta="O fungo pode entrar por feridas de poda.")
+        texto = "O fungo pode entrar por feridas de poda."
+        return rag.GeracaoDocumental(primeira=0, segunda=0, resposta=f"{texto} [1]" if config.rag else texto)
     if esquema is rag.Verificacao:
         return rag.Verificacao(suportada=True)
     return rag.GeracaoDocumental(primeira=0, segunda=0, resposta="O fungo pode entrar por feridas de poda.")
@@ -114,6 +114,39 @@ class Integracao(unittest.TestCase):
         conteudo = chat_gradio(chat)[-1]["content"]
         self.assertIn("D02, p. 6", conteudo)
         self.assertIn("#page=6", conteudo)
+
+    def test_duas_afirmacoes_citam_apenas_o_respetivo_excerto_e_pagina(self):
+        from app.app import chat_gradio
+
+        primeira = "O fungo pode entrar por feridas de poda."
+        segunda = "A podridão-negra pode provocar manchas arredondadas."
+        passagens = [
+            indice.normalizar_passagem({**passagem(), "id": "feridas", "score": 0.9}),
+            indice.normalizar_passagem({**passagem("D03", 2, segunda), "id": "manchas", "score": 0.8}),
+        ]
+
+        def simular_modelo(config, mensagens, esquema, **kwargs):
+            if esquema is rag.GeracaoDocumental:
+                return rag.GeracaoDocumental(primeira=0, segunda=0, resposta=f"{primeira} [1]\n\n{segunda} [2]")
+            return modelo_ensaio(config, mensagens, esquema, **kwargs)
+
+        pergunta = "Como entra o fungo da eutipiose e que manchas pode provocar a podridão-negra?"
+        with patch.object(rag, "recuperar", return_value=passagens), \
+                patch.object(rag, "conversar", side_effect=simular_modelo):
+            resposta = rag.responder(pergunta, "llm_cnn_rag", config=self.cfg)
+
+        self.assertEqual(resposta.estado, "resposta")
+        self.assertEqual([p["fontes"] for p in resposta.partes], [["D02:6"], ["D03:2"]])
+        self.assertEqual([p["trechos"] for p in resposta.partes], [["feridas"], ["manchas"]])
+        chat = chats.novo_chat()
+        chat["turnos"] = [{"pergunta": pergunta, "modo": "llm_cnn_rag", "resposta": resposta.model_dump()}]
+        primeira_linha, segunda_linha = chat_gradio(chat)[-1]["content"].split("\n\n")[-2:]
+        self.assertIn("D02, p. 6", primeira_linha)
+        self.assertIn("#page=6", primeira_linha)
+        self.assertNotIn("#page=2", primeira_linha)
+        self.assertIn("D03, p. 2", segunda_linha)
+        self.assertIn("#page=2", segunda_linha)
+        self.assertNotIn("#page=6", segunda_linha)
 
     def test_sem_suporte_recusa_e_conserva_topk_antes_do_corte(self):
         resposta = rag.responder("Qual é o detalhe ausente?", "llm_cnn_rag", config=self.cfg, registar=True)

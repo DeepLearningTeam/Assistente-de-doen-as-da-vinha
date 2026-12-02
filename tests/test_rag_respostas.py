@@ -33,6 +33,30 @@ class RespostasTest(unittest.TestCase):
             _, motivo = gerar_partes(config, [], {1: PASSAGEM}, None)
         self.assertEqual(motivo, "geracao")
 
+    def test_exige_citacao_valida_em_cada_parte(self):
+        config = carregar_config("llm_cnn_rag")
+        casos = (
+            ("Primeira afirmação. [1]\n\nSegunda afirmação.", "citacoes_ausentes"),
+            ("Primeira afirmação. Segunda afirmação. [1]", "citacoes_ausentes"),
+            ("Primeira afirmação. [1]\n\nSegunda afirmação. [2]", "citacoes_invalidas"),
+            ("Exemplos de doenças: [1]", "incompleta"),
+            ("SEM_FONTE [1]", "geracao"),
+        )
+        for texto, esperado in casos:
+            geracao = GeracaoDocumental(primeira=0, segunda=0, resposta=texto)
+            with self.subTest(texto=texto), patch("src.rag.conversar", return_value=geracao):
+                partes, motivo = gerar_partes(config, [], {1: PASSAGEM, 3: PASSAGEM}, None)
+                self.assertEqual(partes, [])
+                self.assertEqual(motivo, esperado)
+
+    def test_citacoes_locais_aceitam_indices_retidos_e_so_se_aplicam_com_rag(self):
+        geracao = GeracaoDocumental(primeira=0, segunda=0, resposta="Exemplo de ensaio. [1, 3]")
+        with patch("src.rag.conversar", return_value=geracao):
+            self.assertEqual(gerar_partes(carregar_config("llm_cnn_rag"), [], {1: PASSAGEM, 3: PASSAGEM}, None),
+                             ([Parte("Exemplo de ensaio.", [1, 3])], ""))
+            self.assertEqual(gerar_partes(carregar_config("llm_cnn"), [], {}, None),
+                             ([Parte("Exemplo de ensaio.", [])], ""))
+
     def test_resposta_incompleta_e_reparada_uma_vez(self):
         with patch("src.rag.decidir_ambito", return_value=AMBITO), patch("src.rag.gerar_partes", side_effect=[
             ([], "incompleta"), ([Parte("Exemplos completos de ensaio.", [])], ""),

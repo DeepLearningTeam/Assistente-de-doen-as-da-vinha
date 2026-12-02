@@ -54,16 +54,18 @@ PROMPT_RESPOSTA = """Responde ao pedido atual de forma direta, em parágrafos cu
 Se forem pedidos exemplos, apresenta exemplos concretos e termina a enumeração.
 Não deixes introduções ou frases por completar. Prefere poucos exemplos claros
 a listas longas com nomes duvidosos. Omite explicações e conselhos não pedidos.
-Usa o mesmo formato JSON: 'primeira', 'segunda' e 'resposta'. O texto destinado
-ao utilizador fica em 'resposta'. Não incluas URLs.
+Usa o mesmo formato JSON: 'primeira' e 'segunda' a 0 e o texto em 'resposta'.
+Não incluas URLs.
 Quando houver passagens de referência, usa apenas evidência dessas passagens.
-Preenche 'primeira' com o número da passagem principal e 'segunda' com o de outra
-passagem indispensável, ou 0. O programa apresenta as citações. Se o pedido indicar
-um documento específico, usa evidência desse documento. Respeita a região e a data
-da fonte. Sem suporte suficiente, usa primeira=0, segunda=0 e resposta='SEM_FONTE'.
+Escreve uma frase por afirmação, num parágrafo ou item de lista próprio. Separa os
+parágrafos com uma linha em branco e termina cada afirmação com as suas passagens, por exemplo
+[1] ou [1, 3]. Usa apenas os números apresentados nas passagens de referência.
+Exemplo de formato em 'resposta': "Afirmação A. [1]\\n\\nAfirmação B. [3]".
+Se o pedido indicar um documento específico, usa evidência desse documento.
+Respeita a região e a data da fonte. Sem suporte suficiente, usa resposta='SEM_FONTE'.
 Quando não houver passagens de referência, responde com o conhecimento disponível,
-sem citações, com primeira=0 e segunda=0. Indica dúvidas relevantes. Se não for
-possível dar uma explicação útil dentro da viticultura, usa resposta='SEM_FONTE'.
+sem citações. Indica dúvidas relevantes. Se não for possível dar uma explicação
+útil dentro da viticultura, usa resposta='SEM_FONTE'.
 Se houver observação visual, trata-a como hipótese, nunca como diagnóstico confirmado.
 A fotografia e a observação não constituem evidência documental. As fontes explicam
 a doença em geral e não confirmam a classificação desta imagem. Usa linguagem
@@ -106,8 +108,9 @@ class Parte:
 
 
 class GeracaoDocumental(BaseModel):
-    primeira: int = Field(ge=0, le=10)
-    segunda: int = Field(ge=0, le=10)
+    # O esquema é comum aos modos. As citações são extraídas do texto.
+    primeira: Literal[0]
+    segunda: Literal[0]
     resposta: str = Field(min_length=1, max_length=2600)
 
 
@@ -218,6 +221,7 @@ def mensagens_resposta(config, pergunta, historico, visual, imagem, candidatos, 
             for numero, p in candidatos.items()
         ]
         texto += "\n\nPassagens de referência:\n" + "\n\n".join(evidencias)
+        texto += "\n\nEm 'resposta', coloca os números das passagens citadas no fim de cada afirmação, como [1]."
     # A fotografia chega à geração final nos dois modos VLM.
     foto = imagem if config.gerador == "vlm" else None
     mensagens.append(mensagem_com_foto(texto, foto))
@@ -225,6 +229,7 @@ def mensagens_resposta(config, pergunta, historico, visual, imagem, candidatos, 
 
 
 CITACAO = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
+LIMITE_AFIRMACAO = re.compile(r"\n+|(?<=[.!?\]])(?<!\b\w\.)\s+(?=[A-ZÀ-ÖØ-Þ])")
 ATO_NUMERADO = re.compile(
     r"\b(edital|despacho|circular)\s+(?:(?:da\s+)?dgav\s+)?"
     r"(?:n[.º°o\s]+)?(\d+)\s*/\s*(?:([a-z]{1,4})\s*/\s*)?((?:19|20)\d{2})\b",
@@ -254,16 +259,25 @@ def adaptar_vocabulario(texto):
     return re.sub(r"\b(\w+)\s+e\s+\1\b", r"\1", texto, flags=re.I)
 
 
-def extrair_partes(texto, fontes=()):
+def extrair_partes(texto, *, com_citacoes=False):
     """Transforma os parágrafos e as referências locais em afirmações auditáveis."""
+    # Uma frase sem citação num parágrafo longo não herda a fonte da última frase.
+    if com_citacoes:
+        blocos = LIMITE_AFIRMACAO.split(texto.strip())
+    else:
+        blocos = re.split(r"\n\s*\n|\n(?=\s*(?:[-*•]|\d+[.)])\s)", texto.strip())
     partes = []
-    for paragrafo in re.split(r"\n\s*\n|\n(?=\s*(?:[-*•]|\d+[.)])\s)", texto.strip()):
+    for paragrafo in blocos:
         paragrafo = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s+", "", paragrafo).strip()
         if not paragrafo:
             continue
+        passagens = []
+        if com_citacoes:
+            for citacao in CITACAO.findall(paragrafo):
+                passagens.extend(int(numero) for numero in citacao.split(","))
         limpo = CITACAO.sub("", paragrafo).strip()
         limpo = re.sub(r"\s+([.,;!?])", r"\1", limpo)
-        partes.append(Parte(texto=adaptar_vocabulario(limpo), passagens=list(fontes)))
+        partes.append(Parte(texto=adaptar_vocabulario(limpo), passagens=passagens))
     return partes
 
 
@@ -329,23 +343,22 @@ def gerar_partes(config, mensagens, candidatos, registo, etapa="geracao"):
         registo=registo, etapa=etapa,
     )
     texto = geracao.resposta.strip()
-    if re.fullmatch(r"[\s*\"']*SEM[_ ]FONTE[\s.!*\"']*", texto, re.I):
+    sem_marcadores = CITACAO.sub("", texto)
+    if re.fullmatch(r"[\s*\"']*SEM[_ ]FONTE[\s.!*\"']*", sem_marcadores, re.I):
         return [], "geracao"
     if re.search(r"https?://|\[D\d+\b", texto, re.I):
         return [], "formato"
     # Um JSON válido pode conter apenas a introdução de uma lista.
-    if texto.rstrip("*_` ").endswith(":") or re.search(r"(?:^|\n)\s*(?:[-*•]|\d+[.)])\s*$", texto):
+    if sem_marcadores.rstrip("*_` ").endswith(":") or re.search(r"(?:^|\n)\s*(?:[-*•]|\d+[.)])\s*$", sem_marcadores):
         return [], "incompleta"
-    escolhidas = []
-    if config.rag:
-        if not geracao.primeira:
-            return [], "citacoes_ausentes"
-        escolhidas = list(dict.fromkeys(n for n in (geracao.primeira, geracao.segunda) if n))
-        if any(n not in candidatos for n in escolhidas):
-            return [], "citacoes_invalidas"
-    partes = extrair_partes(texto, escolhidas)
+    partes = extrair_partes(texto, com_citacoes=config.rag)
     if not partes or any(not p.texto for p in partes):
         return [], "formato"
+    if config.rag:
+        if any(n not in candidatos for parte in partes for n in parte.passagens):
+            return [], "citacoes_invalidas"
+        if any(not parte.passagens for parte in partes):
+            return [], "citacoes_ausentes"
     return partes, ""
 
 
@@ -485,7 +498,8 @@ def responder(pergunta, modo, historico=(), imagem=None, *, config=None, regista
             "Responde de novo, de forma curta e concreta. Se o pedido for uma "
             "enumeração, começa diretamente pelos itens, sem anunciar a lista. "
             "Conclui cada item e omite classificações ou explicações não pedidas. "
-            "Usa apenas afirmações que possas sustentar."
+            "Usa apenas afirmações que possas sustentar. Se houver passagens de referência, "
+            "escreve uma frase por parágrafo e termina cada frase com as suas citações, como [1]."
         )
         # A correção acrescenta contexto e mantém o sistema comum em todos os modos.
         mensagens = [*mensagens, HumanMessage(content=instrucao)]
