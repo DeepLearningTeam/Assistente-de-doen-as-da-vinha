@@ -12,7 +12,7 @@ from gradio.state_holder import SessionState
 from PIL import Image
 
 from app.app import chat_gradio, criar_app, criar_tema, html_fontes, html_modelos
-from src import chats
+from src import chats, rag
 from src.apoio import ErroProjeto
 from src.config import carregar_config
 from src.imagem import Visual
@@ -133,6 +133,30 @@ class InterfaceTest(PastaConversasTest):
                 painel = html_fontes({"fontes": [], "motivo": motivo})
                 self.assertIn("A última resposta não tem citações.", painel)
                 self.assertNotIn("pesquisa", painel)
+
+    def test_painel_mostra_passagens_distintas_da_mesma_pagina(self):
+        chat = conversa_exemplo()
+        turno = chat["turnos"][0]
+        fonte = turno["resposta"]["fontes"][0]
+        textos = ("O fungo entra pelas feridas.", "A infeção progride pelo lenho.")
+        passagens = [{**fonte, "id": f"trecho-{n}", "texto": texto, "similaridade": 0.9}
+                     for n, texto in enumerate(textos, 1)]
+        partes = [rag.Parte(textos[0], [1]), rag.Parte(textos[1], [2]), rag.Parte(textos[0], [1])]
+        ambito = rag.Ambito(tema="viticultura", seguimento=False, usa_imagem=False, consulta=turno["pergunta"])
+        with patch.object(rag, "decidir_ambito", return_value=ambito), \
+                patch.object(rag, "recuperar", return_value=passagens), \
+                patch.object(rag, "gerar_partes", return_value=(partes, "")), \
+                patch.object(rag, "confirmar_suporte", return_value=True):
+            resposta = rag.responder(turno["pergunta"], turno["modo"])
+        turno["resposta"] = resposta.model_dump()
+        self.assertEqual([f["id"] for f in resposta.fontes], ["trecho-1", "trecho-2"])
+        self.assertEqual([p["trechos"] for p in resposta.partes], [["trecho-1"], ["trecho-2"], ["trecho-1"]])
+        self.assertEqual([p["fontes"] for p in resposta.partes], [["D02:6"]] * 3)
+        painel = html_fontes(turno["resposta"])
+        self.assertEqual(painel.count('<article class="fonte">'), 2)
+        for texto in textos:
+            self.assertIn(texto, painel)
+        self.assertEqual(chat_gradio(chat)[-1]["content"].count("#page=6"), 3)
 
     def test_pais_da_fonte_depende_do_catalogo_e_nao_do_cabecalho(self):
         catalogo = {

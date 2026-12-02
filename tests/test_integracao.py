@@ -53,10 +53,10 @@ def modelo_ensaio(config, mensagens, esquema, **kwargs):
                           consulta=pedido["mensagem"])
     if esquema is rag.GeracaoDocumental:
         texto = "O fungo pode entrar por feridas de poda."
-        return rag.GeracaoDocumental(primeira=0, segunda=0, resposta=f"{texto} [1]" if config.rag else texto)
+        return rag.GeracaoDocumental(resposta=[rag.Parte(texto, [1 if config.rag else 0])])
     if esquema is rag.Verificacao:
         return rag.Verificacao(suportada=True)
-    return rag.GeracaoDocumental(primeira=0, segunda=0, resposta="O fungo pode entrar por feridas de poda.")
+    return rag.GeracaoDocumental(resposta=[rag.Parte("O fungo pode entrar por feridas de poda.", [0])])
 
 
 class Integracao(unittest.TestCase):
@@ -127,7 +127,7 @@ class Integracao(unittest.TestCase):
 
         def simular_modelo(config, mensagens, esquema, **kwargs):
             if esquema is rag.GeracaoDocumental:
-                return rag.GeracaoDocumental(primeira=0, segunda=0, resposta=f"{primeira} [1]\n\n{segunda} [2]")
+                return rag.GeracaoDocumental(resposta=[rag.Parte(primeira, [1]), rag.Parte(segunda, [2])])
             return modelo_ensaio(config, mensagens, esquema, **kwargs)
 
         pergunta = "Como entra o fungo da eutipiose e que manchas pode provocar a podridão-negra?"

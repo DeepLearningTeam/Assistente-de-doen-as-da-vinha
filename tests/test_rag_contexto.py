@@ -87,6 +87,52 @@ class ContextoTest(unittest.TestCase):
         self.assertEqual(resposta.motivo, "referencia_ambigua")
         pesquisa.assert_not_called()
 
+    def test_seguimento_com_anexo_ignorado_reavalia_ambito_com_historico(self):
+        pergunta = "E como se previne?"
+        inicial = Ambito(tema="dependente", seguimento=False, usa_imagem=False, consulta="")
+        contextual = Ambito(tema="viticultura", seguimento=True, usa_imagem=False, consulta="Como prevenir black rot?")
+        with patch("src.rag.conversar", side_effect=[inicial, contextual]) as classificar, \
+                patch("src.rag.analisar_vlm") as analisar, \
+                patch("src.rag.recuperar", return_value=[PASSAGEM]) as pesquisar, \
+                patch("src.rag.gerar_partes", return_value=([Parte(PASSAGEM["texto"], [1])], "")) as gerar, \
+                patch("src.rag.confirmar_suporte", return_value=True):
+            resposta = responder(pergunta, "vlm_rag", historico_com_correcao(), Image.new("RGB", (20, 20)))
+        pedidos = [json.loads(c.args[1][-1].content) for c in classificar.call_args_list]
+        self.assertEqual([len(p["turnos_anteriores"]) for p in pedidos], [0, 2])
+        self.assertEqual(resposta.estado, "resposta")
+        self.assertIsNone(resposta.visual)
+        analisar.assert_not_called()
+        self.assertIn("black rot", pesquisar.call_args.args[1])
+        self.assertIsInstance(gerar.call_args.args[1][-1].content, str)
+
+    def test_reutilizacao_e_seguimento_pesquisam_o_assunto_corrigido(self):
+        historico = historico_com_correcao()
+        imagem = Image.new("RGB", (20, 20))
+        visual = Visual(motor="VLM", estado="ok", classe="esca")
+        ambito = Ambito(tema="viticultura", seguimento=False, usa_imagem=True, consulta="Sinais de esca nesta folha")
+        with patch("src.rag.decidir_ambito", side_effect=[ambito, ambito.model_copy(update={"seguimento": True})]), \
+                patch("src.rag.analisar_vlm", return_value=visual) as analisar, \
+                patch("src.rag.recuperar", return_value=[PASSAGEM]) as pesquisar, \
+                patch("src.rag.gerar_partes", return_value=([Parte(PASSAGEM["texto"], [1])], "")) as gerar, \
+                patch("src.rag.confirmar_suporte", return_value=True):
+            resposta = responder("Voltar a ver esta folha.", "vlm_rag", historico, imagem, nova_foto=False)
+            historico.append({"pergunta": "Voltar a ver esta folha.", "modo": "vlm_rag", "nova_foto": False,
+                             "com_foto": True, "resposta": resposta.model_dump()})
+            seguimento = responder("E como se previne?", "vlm_rag", historico)
+        analisar.assert_called_once()
+        for chamada in pesquisar.call_args_list:
+            consulta = chamada.args[1]
+            self.assertIn("black rot", consulta)
+            self.assertNotIn("esca", consulta.casefold())
+        self.assertIn("Hipótese visual: Esca", resposta.partes[0]["texto"])
+        self.assertEqual(seguimento.estado, "resposta")
+        pedido_com_foto = gerar.call_args_list[0].args[1][-1].content
+        self.assertTrue(any(p["type"] == "image_url" for p in pedido_com_foto))
+        mensagens = "\n".join(m.content for m in gerar.call_args_list[1].args[1])
+        self.assertIn("black rot", mensagens)
+        self.assertIn(PASSAGEM["texto"], mensagens)
+        self.assertNotIn("esca", mensagens.casefold())
+
     def test_novo_envio_isola_o_contexto_da_fotografia_anterior(self):
         pergunta = "E nesta folha?"
         ambito = Ambito(tema="viticultura", seguimento=True, usa_imagem=True, consulta=pergunta)
@@ -121,6 +167,13 @@ class ContextoTest(unittest.TestCase):
         self.assertEqual(historico_util(historico, 6), historico)
         rejeitada = {"com_foto": True, "nova_foto": True, "resposta": {"estado": "imagem_rejeitada"}}
         self.assertEqual(historico_util([*historico, rejeitada], 6), [])
+
+    def test_correcao_do_caso_permanece_no_limite_de_historico(self):
+        historico = historico_com_correcao()
+        seguimento = {"pergunta": "E depois?", "resposta": {"estado": "resposta"}}
+        self.assertEqual(historico_util([*historico, *([seguimento] * 6)], 6),
+                         [historico[-1], *([seguimento] * 5)])
+        self.assertEqual(historico_util([*historico, historico[0], seguimento], 6), [historico[0], seguimento])
 
     def test_mudanca_de_tema_continua_a_ser_rejeitada(self):
         fora = Ambito(tema="fora", seguimento=False, usa_imagem=False, consulta="Receita de lasanha")

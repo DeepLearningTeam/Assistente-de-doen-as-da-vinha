@@ -36,8 +36,9 @@ class ComparacaoGeracao(unittest.TestCase):
                         patch.object(rag, "analisar_cnn") as cnn, \
                         patch.object(rag, "confirmar_suporte", return_value=True), \
                         patch("src.modelos.cliente_chat") as cliente:
-                    geracao = {"primeira": 0, "segunda": 0,
-                               "resposta": "O fungo pode entrar por feridas de poda." + (" [1]" if config.rag else "")}
+                    geracao = {"resposta": [{
+                        "texto": "O fungo pode entrar por feridas de poda.", "passagens": [1 if config.rag else 0],
+                    }]}
                     cliente.return_value.bind.return_value.invoke.return_value = SimpleNamespace(
                         content=json.dumps(geracao),
                     )
@@ -57,7 +58,7 @@ class ComparacaoGeracao(unittest.TestCase):
             self.assertTrue(all(s == sistemas[0] for s in sistemas))
             self.assertTrue(all(e == esquemas[0] for e in esquemas))
             self.assertTrue(all(p == parametros[0] for p in parametros))
-            self.assertEqual(set(esquemas[0]["properties"]), {"primeira", "segunda", "resposta"})
+            self.assertEqual(set(esquemas[0]["properties"]), {"resposta"})
 
     def test_sistema_comum_preservado_na_reparacao_e_revisao(self):
         sistemas = []
@@ -89,8 +90,7 @@ class ComparacaoGeracao(unittest.TestCase):
             for etapa in ("geracao", "completar_resposta", "revisao"):
                 with self.subTest(modo=modo, etapa=etapa), patch.object(rag, "conversar") as modelo:
                     modelo.return_value = rag.GeracaoDocumental(
-                        primeira=0, segunda=0,
-                        resposta="Uma resposta de ensaio." + (" [1]" if config.rag else ""),
+                        resposta=[rag.Parte("Uma resposta de ensaio.", [1 if config.rag else 0])],
                     )
                     partes, motivo = rag.gerar_partes(config, [], {1: PASSAGEM}, None, etapa=etapa)
                 self.assertTrue(partes)
@@ -113,8 +113,7 @@ class ComparacaoGeracao(unittest.TestCase):
                     patch.object(rag, "confirmar_suporte", return_value=True), \
                     patch("src.modelos.cliente_chat") as cliente:
                 cliente.return_value.bind.return_value.invoke.return_value = SimpleNamespace(content=json.dumps({
-                    "primeira": 0, "segunda": 0,
-                    "resposta": "Ensaio." + (" [1]" if config.rag else ""),
+                    "resposta": [{"texto": "Ensaio.", "passagens": [1 if config.rag else 0]}],
                 }))
                 resposta = rag.responder("Que sinais se observam?", modo, imagem=imagem, config=config)
             self.assertEqual(resposta.estado, "resposta")

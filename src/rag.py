@@ -2,7 +2,7 @@
 import json
 import re
 from dataclasses import dataclass
-from typing import Literal
+from typing import Annotated, Literal
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
@@ -57,18 +57,13 @@ PROMPT_RESPOSTA = """Responde ao pedido atual de forma direta, em parágrafos cu
 Se forem pedidos exemplos, apresenta exemplos concretos e termina a enumeração.
 Não deixes introduções ou frases por completar. Prefere poucos exemplos claros
 a listas longas com nomes duvidosos. Omite explicações e conselhos não pedidos.
-Usa o mesmo formato JSON: 'primeira' e 'segunda' a 0 e o texto em 'resposta'.
-Não incluas URLs.
-Quando houver passagens de referência, usa apenas evidência dessas passagens.
-Escreve uma frase por afirmação, num parágrafo ou item de lista próprio. Separa os
-parágrafos com uma linha em branco e termina cada afirmação com as suas passagens, por exemplo
-[1] ou [1, 3]. Usa apenas os números apresentados nas passagens de referência.
-Exemplo de formato em 'resposta': "Afirmação A. [1]\\n\\nAfirmação B. [3]".
-Se o pedido indicar um documento específico, usa evidência desse documento.
-Respeita a região e a data da fonte. Sem suporte suficiente, usa resposta='SEM_FONTE'.
-Quando não houver passagens de referência, responde com o conhecimento disponível,
-sem citações. Indica dúvidas relevantes. Se não for possível dar uma explicação
-útil dentro da viticultura, usa resposta='SEM_FONTE'.
+Devolve um objeto JSON com uma lista chamada 'resposta'. Escreve uma afirmação por item.
+Cada item tem 'texto', uma frase com um facto, e 'passagens', a lista de números das fontes desse facto.
+Quando forem fornecidas passagens, usa apenas o que elas sustentam e preenche 'passagens'
+com os números certos para cada item. Não incluas URLs nem marcadores de fonte no texto.
+Se o pedido indicar um documento específico, usa evidência desse documento. Respeita a região e a data.
+Quando não forem fornecidas passagens, responde com o conhecimento disponível, usa 'passagens'=[0]
+e indica dúvidas relevantes. Se faltar suporte suficiente ou não for possível responder, devolve {"resposta":[]}.
 Se houver observação visual, trata-a como hipótese, nunca como diagnóstico confirmado.
 A fotografia e a observação não constituem evidência documental. As fontes explicam
 a doença em geral e não confirmam a classificação desta imagem. Usa linguagem
@@ -107,14 +102,12 @@ class Ambito(BaseModel):
 @dataclass
 class Parte:
     texto: str
-    passagens: list[int]
+    # Na saída do modelo, [0] representa a resposta livre sem fontes.
+    passagens: Annotated[list[int], Field(min_length=1)]
 
 
 class GeracaoDocumental(BaseModel):
-    # O esquema é comum aos modos. As citações são extraídas do texto.
-    primeira: Literal[0]
-    segunda: Literal[0]
-    resposta: str = Field(min_length=1, max_length=2600)
+    resposta: list[Parte]
 
 
 class Verificacao(BaseModel):
@@ -146,15 +139,22 @@ REFERENCIA_HISTORICO = re.compile(
 
 def historico_util(turnos, limite):
     # Uma nova fotografia inicia outro caso, mesmo quando acaba rejeitada.
+    caso_visual = False
     for i in reversed(range(len(turnos))):
         turno = turnos[i]
         tinha_foto = turno.get("com_foto") or turno.get("foto") or turno["resposta"].get("visual")
         if turno.get("nova_foto", tinha_foto):
             turnos = turnos[i:]
+            caso_visual = True
             break
     # Não transformar recusas de âmbito nem erros de imagem em factos do diálogo.
     validos = [t for t in turnos if t["resposta"]["estado"] in {"resposta", "recusa", "correcao", "esclarecimento"}]
-    return validos[-limite:]
+    recentes = validos[-limite:]
+    if caso_visual and not any(t["resposta"].get("correcao") for t in recentes):
+        correcao = next((t for t in reversed(validos[:-limite]) if t["resposta"].get("correcao")), None)
+        if correcao is not None:
+            recentes[0] = correcao
+    return recentes
 
 
 def resumo_visual(visual):
@@ -170,7 +170,7 @@ def resumo_visual(visual):
     return info
 
 
-def decidir_ambito(config, pergunta, historico, tem_foto, registo):
+def decidir_ambito(config, pergunta, historico, tem_foto, registo, *, inicial=None):
     anteriores = [
         {"pergunta": t["pergunta"][:700], "resposta": t["resposta"]["texto"][:500]}
         for t in historico[-3:]
@@ -184,7 +184,7 @@ def decidir_ambito(config, pergunta, historico, tem_foto, registo):
         ], Ambito, limite=290, deterministico=True, registo=registo, etapa="ambito")
 
     # Uma mudança de tema deve ser detetada mesmo depois de uma longa conversa sobre a vinha.
-    ambito = classificar([])
+    ambito = classificar([]) if inicial is None else inicial
     precisa_contexto = ambito.seguimento or ambito.tema == "dependente" or (
         not tem_foto and REFERENCIA_HISTORICO.search(pergunta)
     )
@@ -207,10 +207,18 @@ def mensagens_resposta(config, pergunta, historico, visual, imagem, candidatos, 
     mensagens = [SystemMessage(content=f"{config.prompt.strip()}\n\n{instrucao}")]
     # A hipótese substituída continua no chat guardado, mas não volta a ser
     # fornecida ao gerador depois de uma correção explícita do utilizador.
-    inicio = next((i for i in reversed(range(len(historico))) if historico[i]["resposta"].get("correcao")), 0)
+    inicio = next((i for i in reversed(range(len(historico))) if historico[i]["resposta"].get("correcao")), None)
     for turno in historico[inicio:]:
+        anterior = turno["resposta"]
+        partes = anterior.get("partes", [])
+        texto_anterior = anterior["texto"]
+        if inicio is not None and partes and (
+            partes[0].get("origem") == "nota_visual" or anterior.get("visual") and
+            partes[0]["texto"].startswith(("Hipótese visual:", "A análise visual é inconclusiva"))
+        ):
+            texto_anterior = "\n\n".join(p["texto"] for p in partes[1:])
         mensagens.append(HumanMessage(content=turno["pergunta"][:900]))
-        mensagens.append(AIMessage(content=turno["resposta"]["texto"][:900]))
+        mensagens.append(AIMessage(content=texto_anterior[:900]))
 
     # Os números são locais a este turno. Os dados completos vêm do índice.
     observacao = resumo_visual(visual)
@@ -225,7 +233,7 @@ def mensagens_resposta(config, pergunta, historico, visual, imagem, candidatos, 
             for numero, p in candidatos.items()
         ]
         texto += "\n\nPassagens de referência:\n" + "\n\n".join(evidencias)
-        texto += "\n\nEm 'resposta', coloca os números das passagens citadas no fim de cada afirmação, como [1]."
+        texto += "\n\nIndica em 'passagens' os números que sustentam o texto de cada item."
     # A fotografia chega à geração final nos dois modos VLM.
     foto = imagem if config.gerador == "vlm" else None
     mensagens.append(mensagem_com_foto(texto, foto))
@@ -233,7 +241,7 @@ def mensagens_resposta(config, pergunta, historico, visual, imagem, candidatos, 
 
 
 CITACAO = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
-LIMITE_AFIRMACAO = re.compile(r"\n+|(?<=[.!?\]])(?<!\b\w\.)\s+(?=[A-ZÀ-ÖØ-Þ])")
+FRASE_ADICIONAL = re.compile(r"\n|(?<=[.!?])(?<!\b\w\.)(?<!\b(?:sec|art|fig)\.)\s+(?=[\"'«*_`\dA-ZÀ-ÖØ-Þ])")
 ATO_NUMERADO = re.compile(
     r"\b(edital|despacho|circular)\s+(?:(?:da\s+)?dgav\s+)?"
     r"(?:n[.º°o\s]+)?(\d+)\s*/\s*(?:([a-z]{1,4})\s*/\s*)?((?:19|20)\d{2})\b",
@@ -261,28 +269,6 @@ def adaptar_vocabulario(texto):
         return portugues.capitalize() if original[0].isupper() else portugues
     texto = TERMOS_BR.sub(substituir, texto)
     return re.sub(r"\b(\w+)\s+e\s+\1\b", r"\1", texto, flags=re.I)
-
-
-def extrair_partes(texto, *, com_citacoes=False):
-    """Transforma os parágrafos e as referências locais em afirmações auditáveis."""
-    # Uma frase sem citação num parágrafo longo não herda a fonte da última frase.
-    if com_citacoes:
-        blocos = LIMITE_AFIRMACAO.split(texto.strip())
-    else:
-        blocos = re.split(r"\n\s*\n|\n(?=\s*(?:[-*•]|\d+[.)])\s)", texto.strip())
-    partes = []
-    for paragrafo in blocos:
-        paragrafo = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s+", "", paragrafo).strip()
-        if not paragrafo:
-            continue
-        passagens = []
-        if com_citacoes:
-            for citacao in CITACAO.findall(paragrafo):
-                passagens.extend(int(numero) for numero in citacao.split(","))
-        limpo = CITACAO.sub("", paragrafo).strip()
-        limpo = re.sub(r"\s+([.,;!?])", r"\1", limpo)
-        partes.append(Parte(texto=adaptar_vocabulario(limpo), passagens=passagens))
-    return partes
 
 
 def confirmar_suporte(config, pergunta, consulta, partes, candidatos, registo):
@@ -333,6 +319,7 @@ def fonte_publica(passagem, afirmacao):
     if inicio + tamanho < len(palavras):
         curto += "…"
     return {
+        "id": passagem["id"],
         "doc": passagem["doc"], "pagina": passagem["pagina"], "data": passagem["data"],
         "titulo": passagem["titulo"], "entidade": passagem["entidade"],
         "url": passagem["url"], "contexto": passagem["contexto"], "excerto": curto,
@@ -346,23 +333,28 @@ def gerar_partes(config, mensagens, candidatos, registo, etapa="geracao"):
         limite=config.max_resposta_tokens,
         registo=registo, etapa=etapa,
     )
-    texto = geracao.resposta.strip()
-    sem_marcadores = CITACAO.sub("", texto)
-    if re.fullmatch(r"[\s*\"']*SEM[_ ]FONTE[\s.!*\"']*", sem_marcadores, re.I):
+    if not geracao.resposta:
         return [], "geracao"
-    if re.search(r"https?://|\[D\d+\b", texto, re.I):
+    texto_completo = "\n\n".join(p.texto for p in geracao.resposta).strip()
+    if len(texto_completo) > 2600 or re.search(r"https?://|\[D\d+\b", texto_completo, re.I):
         return [], "formato"
-    # Um JSON válido pode conter apenas a introdução de uma lista.
-    if sem_marcadores.rstrip("*_` ").endswith(":") or re.search(r"(?:^|\n)\s*(?:[-*•]|\d+[.)])\s*$", sem_marcadores):
-        return [], "incompleta"
-    partes = extrair_partes(texto, com_citacoes=config.rag)
-    if not partes or any(not p.texto for p in partes):
-        return [], "formato"
-    if config.rag:
-        if any(n not in candidatos for parte in partes for n in parte.passagens):
-            return [], "citacoes_invalidas"
-        if any(not parte.passagens for parte in partes):
-            return [], "citacoes_ausentes"
+    partes = []
+    for parte in geracao.resposta:
+        texto = CITACAO.sub("", parte.texto).strip()
+        # Uma introdução sem os itens termina numa lista incompleta.
+        if texto.rstrip("*_` ").endswith(":") or re.search(r"(?:^|\n)\s*(?:[-*•]|\d+[.)])\s*$", texto):
+            return [], "incompleta"
+        texto = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s+", "", texto).strip()
+        texto = re.sub(r"\s+([.,;!?])", r"\1", texto)
+        if not texto:
+            return [], "formato"
+        if config.rag:
+            # Cada item deve permitir verificar a sua própria afirmação.
+            if not any(parte.passagens) or FRASE_ADICIONAL.search(texto):
+                return [], "citacoes_ausentes"
+            if any(n not in candidatos for n in parte.passagens):
+                return [], "citacoes_invalidas"
+        partes.append(Parte(adaptar_vocabulario(texto), parte.passagens if config.rag else []))
     return partes, ""
 
 
@@ -401,8 +393,11 @@ def responder(pergunta, modo, historico=(), imagem=None, *, config=None, regista
     usa_imagem = ambito.usa_imagem
     if tem_foto and not usa_imagem:
         imagem = None
-        if nova_foto and ambito.seguimento:
+        if nova_foto:
             contexto = historico_util(historico, config.historico_turnos)
+            if contexto:
+                # Uma fotografia ignorada não inicia outro caso. Reavaliar apenas se o pedido precisar de contexto.
+                ambito = decidir_ambito(config, pergunta, contexto, False, chamadas, inicial=ambito)
     if ambito.tema == "fora":
         return Resposta(estado="fora_tema", texto=FORA_TEMA, motivo="ambito", chamadas=chamadas or [])
     if ambito.tema == "dependente" and imagem is None:
@@ -431,13 +426,14 @@ def responder(pergunta, modo, historico=(), imagem=None, *, config=None, regista
                 motivo="imagem_fora", visual=visual, chamadas=chamadas or [],
             )
 
-    # Preserva o seguimento VLM existente. CNN exige fotografia neste turno
-    # (ou reutilização explícita na interface), sem reinjetar resultados antigos.
-    observacao = visual
-    if observacao is None and usa_imagem and ambito.seguimento:
+    correcao = ""
+    if ambito.seguimento or (imagem is not None and not nova_foto):
+        correcao = next((t["resposta"]["correcao"] for t in reversed(contexto)
+                        if t["resposta"].get("correcao")), "")
+    # Uma reanálise pode mostrar uma nova hipótese no painel, mantendo o assunto indicado pelo utilizador.
+    observacao = None if correcao else visual
+    if observacao is None and not correcao and usa_imagem and ambito.seguimento:
         for turno in reversed(contexto):
-            if turno["resposta"].get("correcao"):
-                break
             anterior = turno["resposta"].get("visual")
             if anterior and anterior.get("motor") != "CNN" and turno["modo"] == modo:
                 observacao = Visual.model_validate(anterior)
@@ -447,22 +443,12 @@ def responder(pergunta, modo, historico=(), imagem=None, *, config=None, regista
     recuperadas = []
     consulta = ""
     pedido_contextual = ambito.consulta.strip() or pergunta
+    if correcao:
+        # Preserva o pedido original mesmo que o modelo tenha reescrito a pergunta com a hipótese antiga.
+        pedido_contextual = f"{pergunta}\nAssunto indicado pelo utilizador: {correcao}"
     fonte_ausente = False
     if config.rag:
         consulta = pedido_contextual
-        if ambito.seguimento:
-            correcao = ""
-            for turno in reversed(contexto):
-                if turno["resposta"].get("visual"):
-                    break  # Uma fotografia posterior pode iniciar outro caso.
-                if turno["resposta"].get("correcao"):
-                    correcao = turno["resposta"]["correcao"]
-                    break
-            if correcao:
-                # Preserva a intenção original (por exemplo, tratar/prevenir),
-                # mesmo que a reescrita do modelo a tenha perdido.
-                consulta = f"{pergunta}\nAssunto indicado pelo utilizador: {correcao}"
-        pedido_contextual = consulta
         if observacao is not None:
             info = resumo_visual(observacao)
             if info.get("hipotese"):
@@ -498,7 +484,7 @@ def responder(pergunta, modo, historico=(), imagem=None, *, config=None, regista
         if fonte_ausente:
             return resultado("recusa", "O documento pedido não consta das fontes selecionadas.", motivo="documento_ausente")
         return resultado("recusa", RECUSA, motivo="similaridade")
-    contexto_resposta = contexto if ambito.seguimento else []
+    contexto_resposta = contexto if ambito.seguimento or correcao else []
     mensagens = mensagens_resposta(config, pergunta, contexto_resposta, observacao, imagem, candidatos,
                                    pedido_contextual)
     partes_geradas, motivo = gerar_partes(config, mensagens, candidatos, chamadas)
@@ -509,8 +495,8 @@ def responder(pergunta, modo, historico=(), imagem=None, *, config=None, regista
             "Responde de novo, de forma curta e concreta. Se o pedido for uma "
             "enumeração, começa diretamente pelos itens, sem anunciar a lista. "
             "Conclui cada item e omite classificações ou explicações não pedidas. "
-            "Usa apenas afirmações que possas sustentar. Se houver passagens de referência, "
-            "escreve uma frase por parágrafo e termina cada frase com as suas citações, como [1]."
+            "Usa uma frase por item e preenche 'passagens' com os números que sustentam esse item. "
+            "Respeita o formato JSON pedido."
         )
         # A correção acrescenta contexto e mantém o sistema comum em todos os modos.
         mensagens = [*mensagens, HumanMessage(content=instrucao)]
@@ -560,9 +546,10 @@ def responder(pergunta, modo, historico=(), imagem=None, *, config=None, regista
             for numero in dict.fromkeys(parte.passagens):
                 passagem = candidatos[numero]
                 chave = f"{passagem['doc']}:{passagem['pagina']}"
-                if chave not in fontes:
-                    fontes[chave] = fonte_publica(passagem, parte.texto)
-                trechos.append(passagem["id"])
+                trecho = passagem["id"]
+                if trecho not in fontes:
+                    fontes[trecho] = fonte_publica(passagem, parte.texto)
+                trechos.append(trecho)
                 if chave not in chaves:
                     chaves.append(chave)
         partes.append({"texto": parte.texto.strip(), "fontes": chaves, "trechos": trechos})

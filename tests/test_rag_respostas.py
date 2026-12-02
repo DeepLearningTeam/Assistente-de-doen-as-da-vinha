@@ -18,7 +18,7 @@ class RespostasTest(unittest.TestCase):
     def test_introducao_sem_lista_nao_e_resposta_valida(self):
         config = carregar_config("llm_cnn")
         for texto in ("Alguns exemplos incluem:", "Exemplos:\n-", "Exemplos:\n1."):
-            geracao = GeracaoDocumental(primeira=0, segunda=0, resposta=texto)
+            geracao = GeracaoDocumental(resposta=[Parte(texto, [0])])
             with self.subTest(texto=texto), patch("src.rag.conversar", return_value=geracao):
                 partes, motivo = gerar_partes(config, [], {}, None)
             self.assertEqual(partes, [])
@@ -26,31 +26,31 @@ class RespostasTest(unittest.TestCase):
 
     def test_texto_documental_sem_citacao_e_diferente_de_sem_fonte(self):
         config = carregar_config("llm_cnn_rag")
-        with patch("src.rag.conversar", return_value=GeracaoDocumental(primeira=0, segunda=0, resposta="Há vários exemplos.")):
+        with patch("src.rag.conversar", return_value=GeracaoDocumental(resposta=[Parte("Há vários exemplos.", [0])])):
             _, motivo = gerar_partes(config, [], {1: PASSAGEM}, None)
         self.assertEqual(motivo, "citacoes_ausentes")
-        with patch("src.rag.conversar", return_value=GeracaoDocumental(primeira=0, segunda=0, resposta="SEM_FONTE")):
+        with patch("src.rag.conversar", return_value=GeracaoDocumental(resposta=[])):
             _, motivo = gerar_partes(config, [], {1: PASSAGEM}, None)
         self.assertEqual(motivo, "geracao")
 
     def test_exige_citacao_valida_em_cada_parte(self):
         config = carregar_config("llm_cnn_rag")
         casos = (
-            ("Primeira afirmação. [1]\n\nSegunda afirmação.", "citacoes_ausentes"),
-            ("Primeira afirmação. Segunda afirmação. [1]", "citacoes_ausentes"),
-            ("Primeira afirmação. [1]\n\nSegunda afirmação. [2]", "citacoes_invalidas"),
-            ("Exemplos de doenças: [1]", "incompleta"),
-            ("SEM_FONTE [1]", "geracao"),
+            ([Parte("Primeira afirmação.", [1]), Parte("Segunda afirmação.", [0])], "citacoes_ausentes"),
+            ([Parte("Primeira afirmação. 30 por cento têm manchas.", [1])], "citacoes_ausentes"),
+            ([Parte("Primeira afirmação. **As manchas são negras.**", [1])], "citacoes_ausentes"),
+            ([Parte("Primeira afirmação.", [1]), Parte("Segunda afirmação.", [2])], "citacoes_invalidas"),
+            ([Parte("Exemplos de doenças:", [1])], "incompleta"),
         )
-        for texto, esperado in casos:
-            geracao = GeracaoDocumental(primeira=0, segunda=0, resposta=texto)
-            with self.subTest(texto=texto), patch("src.rag.conversar", return_value=geracao):
+        for blocos, esperado in casos:
+            geracao = GeracaoDocumental(resposta=blocos)
+            with self.subTest(blocos=blocos), patch("src.rag.conversar", return_value=geracao):
                 partes, motivo = gerar_partes(config, [], {1: PASSAGEM, 3: PASSAGEM}, None)
                 self.assertEqual(partes, [])
                 self.assertEqual(motivo, esperado)
 
     def test_citacoes_locais_aceitam_indices_retidos_e_so_se_aplicam_com_rag(self):
-        geracao = GeracaoDocumental(primeira=0, segunda=0, resposta="Exemplo de ensaio. [1, 3]")
+        geracao = GeracaoDocumental(resposta=[Parte("Exemplo de ensaio.", [1, 3])])
         with patch("src.rag.conversar", return_value=geracao):
             self.assertEqual(gerar_partes(carregar_config("llm_cnn_rag"), [], {1: PASSAGEM, 3: PASSAGEM}, None),
                              ([Parte("Exemplo de ensaio.", [1, 3])], ""))
