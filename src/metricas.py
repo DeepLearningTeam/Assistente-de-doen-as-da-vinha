@@ -87,6 +87,48 @@ def tem_nota_visual(item):
     return primeira["texto"] == nota
 
 
+def partes_anotaveis(item, tipo):
+    if item["estado"] != "resposta" and tipo == "texto":
+        return
+    partes = item.get("partes", [])
+    omitir_nota = tipo == "resposta_imagem" and tem_nota_visual(item)
+    if tipo == "resposta_imagem" and not partes:
+        # A marcação do pedido também abrange recusas e falhas sem afirmações.
+        partes = [{"texto": item.get("texto", item.get("erro", "")), "fontes": [], "trechos": []}]
+    for numero, parte in enumerate(partes, 1):
+        if numero != 1 or not omitir_nota:
+            yield numero, parte
+
+
+def filtrar_anotacoes(linhas, itens, tipo):
+    originais = {f"{item['chave']}:{numero}": item for item in itens
+                 for numero, _ in partes_anotaveis(item, tipo)}
+    validas = {}
+    for linha in linhas:
+        identificador = linha.get("id_afirmacao") or ""
+        chave = linha.get("chave_resposta") or ""
+        # Uma divisão manual pode acrescentar um sufixo ao ID exportado.
+        base = re.match(rf"{re.escape(chave)}:\d+", identificador)
+        item = originais.get(base.group()) if base else None
+        if item is None:
+            continue
+        if tipo == "texto":
+            try:
+                temperatura = float(linha.get("temperatura") or "")
+            except ValueError:
+                continue
+            if (linha.get("id_pergunta"), linha.get("condicao"), temperatura) != (
+                item["referencia"]["id"], item["modo"], item["temperatura"],
+            ):
+                continue
+        if tipo == "resposta_imagem" and linha.get("imagem_sha256") not in {None, "", item.get("imagem_sha256")}:
+            continue
+        if identificador in validas and validas[identificador] != linha:
+            raise ErroProjeto(f"{identificador}: ID de afirmação repetido com dados diferentes.")
+        validas[identificador] = linha
+    return list(validas.values())
+
+
 def preparar_anotacao(nome, destino=PAPER / "fidelidade"):
     manifesto, itens = carregar(nome)
     tipo = manifesto["parametros"]["tipo"]
@@ -94,19 +136,10 @@ def preparar_anotacao(nome, destino=PAPER / "fidelidade"):
         raise ErroProjeto("A anotação de afirmações exige uma execução de respostas.")
     linhas = []
     for item in itens:
-        if item["estado"] != "resposta" and tipo != "resposta_imagem":
-            continue
-        ref = item.get("referencia") or {
-            "id": item["imagem_sha256"], "pergunta": item["pergunta"], "resposta_ref": "",
-        }
-        partes = item.get("partes", [])
-        omitir_nota = tipo == "resposta_imagem" and tem_nota_visual(item)
-        if tipo == "resposta_imagem" and not partes:
-            # Linha de resposta para anotar também recusas e falhas, sem inventar afirmações.
-            partes = [{"texto": item.get("texto", item.get("erro", "")), "fontes": [], "trechos": []}]
-        for numero, parte in enumerate(partes, 1):
-            if numero == 1 and omitir_nota:
-                continue  # Preservar os IDs das partes geradas nas folhas existentes.
+        for numero, parte in partes_anotaveis(item, tipo):
+            ref = item.get("referencia") or {
+                "id": item["imagem_sha256"], "pergunta": item["pergunta"], "resposta_ref": "",
+            }
             linhas.append({
                 "id_afirmacao": f"{item['chave']}:{numero}", "chave_resposta": item["chave"],
                 "id_pergunta": ref["id"], "condicao": item["modo"], "temperatura": item.get("temperatura", 0),
@@ -310,15 +343,27 @@ def pontuacoes_texto(grupos, anotacoes, k, fontes=None):
         por_metrica["latencia_media_s"].append((mean(i["latencia_s"] for i in itens), 1))
         por_metrica["falha_formato"].append((sum(i["estado"] == "erro_formato" for i in itens), len(itens)))
         por_metrica["fora_tema"].append((sum(i["estado"] == "fora_tema" for i in itens), len(itens)))
-        pares = list(combinations([i for i in itens if i["estado"] != "erro_formato"], 2))
+        observados = [i for i in itens if i["estado"] != "erro_formato"]
+        pares = list(combinations(observados, 2))
         if pares:
-            def decisao(item):
-                fontes = sorted((f["doc"], f["pagina"]) for f in item["fontes"])
-                return item["estado"], fontes
-            por_metrica["consistencia_acao_fontes"].append((
-                sum(decisao(a) == decisao(b) for a, b in pares), len(pares),
+            por_metrica["consistencia_acao"].append((
+                sum(a["estado"] == b["estado"] for a, b in pares), len(pares),
             ))
-        rotulos = anotacoes.get(identificador, [])
+        pares_rag = [(a, b) for a, b in pares if a["rag"] and b["rag"]]
+        fontes_por_resposta = {
+            i["chave"]: {(f["doc"], f["pagina"]) for f in i["fontes"]}
+            for i in observados if i["rag"] and i["estado"] == "resposta" and i["fontes"]
+        }
+        pares_fontes = [(a["chave"], b["chave"]) for a, b in pares_rag
+                        if a["chave"] in fontes_por_resposta and b["chave"] in fontes_por_resposta]
+        if pares_rag:
+            por_metrica["cobertura_consistencia_fontes"].append((len(pares_fontes), len(pares_rag)))
+        if pares_fontes:
+            por_metrica["consistencia_fontes"].append((
+                sum(fontes_por_resposta[a] == fontes_por_resposta[b] for a, b in pares_fontes), len(pares_fontes),
+            ))
+        chaves_respondidas = {i["chave"] for i in itens if i["estado"] == "resposta"}
+        rotulos = [r for r in anotacoes.get(identificador, []) if r["chave_resposta"] in chaves_respondidas]
         por_resposta = agrupar(rotulos, lambda r: r["chave_resposta"])
         classes = {}
         for chave, linhas in por_resposta.items():
@@ -340,17 +385,12 @@ def pontuacoes_texto(grupos, anotacoes, k, fontes=None):
             por_metrica["consistencia_classe"].append((
                 sum(classes[a["chave"]] == classes[b["chave"]] for a, b in pares_classe), len(pares_classe),
             ))
-            por_metrica["consistencia_classe_acao_fontes"].append((
-                sum(classes[a["chave"]] == classes[b["chave"]] and decisao(a) == decisao(b)
-                    for a, b in pares_classe), len(pares_classe),
-            ))
         suportes = [r["suportada"] for r in rotulos if r["suportada"] in VALIDAS]
         if suportes:
             par = (suportes.count("S"), len(suportes))
             por_metrica["fidelidade"].append(par)
             fidelidade[identificador] = par
-        chaves_respondidas = {i["chave"] for i in itens if i["estado"] == "resposta"}
-        corretas = decisoes_correcao({c: linhas for c, linhas in por_resposta.items() if c in chaves_respondidas})
+        corretas = decisoes_correcao(por_resposta)
         if corretas:
             por_metrica["correcao_humana"].append((corretas.count("S"), len(corretas)))
     return por_metrica, fidelidade
@@ -358,8 +398,9 @@ def pontuacoes_texto(grupos, anotacoes, k, fontes=None):
 
 def tabela_texto(manifesto, itens, bootstrap, pasta_anotacoes):
     nome = manifesto["execucao"]
-    consenso = csv_ler(pasta_anotacoes / nome / "consenso.csv")
-    pares_de_anotadores = [csv_ler(pasta_anotacoes / nome / f"anotador_{n}.csv") for n in (1, 2)]
+    pasta = pasta_anotacoes / nome
+    consenso = filtrar_anotacoes(csv_ler(pasta / "consenso.csv"), itens, "texto")
+    pares_de_anotadores = [filtrar_anotacoes(csv_ler(pasta / f"anotador_{n}.csv"), itens, "texto") for n in (1, 2)]
     tabela = []
     fidelidades = {}
     for (modo, temp), condicao in agrupar(itens, lambda i: (i["modo"], i["temperatura"])).items():
@@ -592,17 +633,7 @@ def tabela_respostas_imagem(manifesto, itens, pasta_anotacoes, dados_imagem=None
     split = splits.get(resumo, SPLIT_DESCONHECIDO)
     tabela = []
     for modo, grupo in agrupar(itens, lambda i: i["modo"]).items():
-        chaves = {i["chave"] for i in grupo}
-        com_nota = {i["chave"] for i in grupo if tem_nota_visual(i)}
-        anotacoes = []
-        for linha in consenso:
-            chave = linha["chave_resposta"]
-            if chave not in chaves:
-                continue
-            # Ignora a nota antiga, incluindo linhas divididas com sufixos.
-            if chave in com_nota and re.match(rf"{re.escape(chave)}:1(?!\d)", linha.get("id_afirmacao") or ""):
-                continue
-            anotacoes.append(linha)
+        anotacoes = filtrar_anotacoes(consenso, grupo, "resposta_imagem")
         base = {
             "execucao": manifesto["execucao"], "split": split, "condicao": modo,
             "modelo": manifesto["parametros"]["configuracoes"][modo]["vlm_modelo" if modo.startswith("vlm") else "llm_modelo"],
@@ -611,11 +642,13 @@ def tabela_respostas_imagem(manifesto, itens, pasta_anotacoes, dados_imagem=None
                                    len(grupo), "resposta"))
         tabela.append(linha_tabela(base, "proporcao_recusas", sum(i["estado"] == "recusa" for i in grupo) / len(grupo),
                                    len(grupo), "resposta"))
-        suportes = [r["suportada"] for r in anotacoes if r["suportada"] in VALIDAS]
+        chaves_respondidas = {i["chave"] for i in grupo if i["estado"] == "resposta"}
+        respondidas = [r for r in anotacoes if r["chave_resposta"] in chaves_respondidas]
+        suportes = [r["suportada"] for r in respondidas if r["suportada"] in VALIDAS]
         if suportes:
             tabela.append(linha_tabela(base, "fidelidade", suportes.count("S") / len(suportes),
                                        len(suportes), "afirmacao"))
-        por_resposta = agrupar(anotacoes, lambda r: r["chave_resposta"])
+        por_resposta = agrupar(respondidas, lambda r: r["chave_resposta"])
         corretas = decisoes_correcao(por_resposta)
         if corretas:
             tabela.append(linha_tabela(base, "correcao_humana", corretas.count("S") / len(corretas),

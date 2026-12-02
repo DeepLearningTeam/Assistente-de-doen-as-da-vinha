@@ -62,7 +62,7 @@ O registo identifica `verificar_documento`, a origem nos metadados e se a pesqui
 - **H1** · A fidelidade aumenta com RAG. Mede-se a diferença emparelhada por pergunta.
 - **H2** · O modo com recusa reforçada recusa pelo menos 80% das perguntas sem suporte e recusa indevidamente até 10% das respondíveis.
 - **H3** · A CNN treinada obtém Macro-F1 superior ao VLM zero-shot.
-- **H4** · O RAG aumenta a consistência entre repetições. Publicam-se separadamente acordo de ação/fontes e, quando houver anotação humana, de classe e de classe/ação/fontes. Hipótese exploratória.
+- **H4** · O RAG aumenta a consistência entre repetições. Mede-se separadamente o acordo de ação, de classe anotada e de fontes. Hipótese exploratória.
 
 ## 6. Métricas e anotação
 
@@ -73,7 +73,7 @@ O registo identifica `verificar_documento`, a origem nos metadados e se a pesqui
 | Recall de página@5 | Presença do documento e da página física de referência entre as cinco passagens antes do limiar. É uma aproximação; não mede o acerto na passagem exata. |
 | Recall de passagem-fonte@5 | Presença de uma passagem com evidência validada por humanos entre as cinco recuperadas antes do limiar, admitindo alternativas equivalentes validadas. Referências pendentes são excluídas; publica-se a cobertura. |
 | Recusa | Taxa nas perguntas sem suporte e, em separado, nas respondíveis. |
-| Consistência | Acordo de ação/fontes; acordo da classe expressa na resposta anotada em `classe_resposta`; e acordo conjunto. Classe não anotada, `sem_classe` e `indeterminada` não geram acordo de identificação. Publica-se a cobertura de anotação; a classe visual não substitui a classe da resposta. |
+| Consistência | Compara pares de repetições da mesma pergunta, modo e temperatura, excluindo `erro_formato`. A ação compara os estados. A classe compara a identificação anotada no texto em ambas (`classe_resposta`, excluindo `sem_classe` e `indeterminada`). As fontes comparam os conjuntos de documento e página apenas quando ambas as respostas RAG têm fontes. Publicam-se a cobertura da anotação de classe e a proporção de pares RAG elegíveis para a comparação de fontes. |
 | Visão | Macro-F1, recall por classe, acurácia, cobertura e ECE com dez intervalos entre previsões aceites que têm confiança. Uma abstenção conta como falha para a classe real. |
 | Doença na resposta | Nos pedidos de identificação por fotografia, compara a classe anotada no texto gerado com a classe verdadeira, uma vez por resposta. Recusas, rejeições e ausência explícita de identificação contam como erros. Anotações pendentes e imagens sem referência ficam fora do denominador. Resume-se por modo e split, dividindo a soma dos acertos pela soma das respostas avaliáveis e publicando a cobertura. |
 | Latência | Tempo completo por item, incluindo a abertura da fotografia quando aplicável. Na CNN, inclui também o Grad-CAM e a codificação JPEG do mapa para imagens aceites. A latência de classificação da CNN vai da entrada em `prever` até à decisão, antes do mapa. Inclui carregamento ou reutilização do modelo, pré-processamento e inferência. Publicam-se as duas médias quando disponíveis. |

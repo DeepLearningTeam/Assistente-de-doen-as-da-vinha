@@ -91,7 +91,7 @@ class MetricasAvaliacao(unittest.TestCase):
             self.assertEqual([c["chave"] for c in casos], ["i0", "i2"])
             self.assertEqual(sum(int(b["n"]) for b in metricas.csv_ler(Path(tmp) / "calibracao.csv")), 2)
 
-    def test_mesmas_fontes_nao_implicam_mesma_classe(self):
+    def test_mesma_acao_nao_implica_mesma_classe_nem_acordo_de_fontes_na_baseline(self):
         itens = [item("r1"), item("r2")]
         # A classe visual é igual, mas as respostas humanas identificam doenças diferentes.
         for i in itens:
@@ -101,10 +101,23 @@ class MetricasAvaliacao(unittest.TestCase):
             {"chave_resposta": "r2", "classe_resposta": "black_rot", "suportada": "N", "resposta_correta": ""},
         ]}
         valores, _ = metricas.pontuacoes_texto({"Q1": itens}, anotacoes, 5)
-        self.assertEqual(metricas.taxa(valores["consistencia_acao_fontes"]), 1)
+        self.assertEqual(metricas.taxa(valores["consistencia_acao"]), 1)
         self.assertEqual(metricas.taxa(valores["consistencia_classe"]), 0)
-        self.assertEqual(metricas.taxa(valores["consistencia_classe_acao_fontes"]), 0)
+        self.assertNotIn("consistencia_fontes", valores)
+        self.assertNotIn("cobertura_consistencia_fontes", valores)
         self.assertEqual(metricas.taxa(valores["fidelidade"]), 0)
+
+    def test_consistencia_fontes_so_considera_pares_rag_de_respostas_citadas(self):
+        d02, d03 = {"doc": "D02", "pagina": 6}, {"doc": "D03", "pagina": 1}
+        itens = [
+            item("r1", rag=True, fontes=[d02, d03]), item("r2", rag=True, fontes=[d03, d02]),
+            item("r3", rag=True, fontes=[d02]), item("r4", rag=True, estado="recusa"),
+            item("r5", rag=True, estado="erro_formato"),
+        ]
+        valores, _ = metricas.pontuacoes_texto({"Q1": itens}, {}, 5, fontes={})
+        self.assertEqual(valores["consistencia_acao"], [(3, 6)])
+        self.assertEqual(valores["consistencia_fontes"], [(1, 3)])
+        self.assertEqual(valores["cobertura_consistencia_fontes"], [(3, 6)])
 
     def test_classe_nao_anotada_ou_sem_classe_nao_cria_acordo_artificial(self):
         itens = [item("r1"), item("r2")]
@@ -196,6 +209,35 @@ class MetricasAvaliacao(unittest.TestCase):
         ]
         with self.assertRaisesRegex(ErroProjeto, "r1"):
             metricas.pontuacoes_texto({"Q1": [item(texto="Resposta anotada.")]}, {"Q1": linhas}, 5)
+
+    def test_resumo_textual_valida_linhas_do_consenso_e_dos_anotadores(self):
+        manifesto = {"execucao": "ensaio", "parametros": {"temperaturas": [0], "split": "validacao"}}
+        itens = [
+            item(chave, modo="llm_cnn", modelo="ensaio", temperatura=0, split="validacao",
+                 referencia={"id": "Q1", "expected_action": "responder"},
+                 partes=[{"texto": "Texto com evidência.", "fontes": [], "trechos": []}])
+            for chave in ("r1", "r2")
+        ]
+
+        def linha(chave, parte, suporte, correcao, pergunta="Q1"):
+            return {"id_afirmacao": f"{chave}:{parte}", "chave_resposta": chave, "id_pergunta": pergunta,
+                    "condicao": "llm_cnn", "temperatura": 0, "suportada": suporte, "resposta_correta": correcao}
+
+        certas = [linha("r1", "1-a", "S", "S"), linha("r1", "1:b", "S", "S"), linha("r2", "1", "N", "N")]
+        invalidas = [linha("ausente", "1", "N", "N"), linha("r1", "99", "N", "N"), linha("r2", "1", "S", "S", "Q2"),
+                     {**certas[0], "temperatura": 0.7, "suportada": "N"}]
+        anotador_1 = [certas[0], {**certas[1], "suportada": "N"}, certas[2], *invalidas]
+        with tempfile.TemporaryDirectory() as tmp:
+            pasta = Path(tmp)
+            for nome, linhas in (("consenso", certas + invalidas), ("anotador_1", anotador_1),
+                                ("anotador_2", certas + invalidas)):
+                metricas.csv_gravar(pasta / f"ensaio/{nome}.csv", metricas.COLUNAS_ANOTACAO, linhas)
+            tabela = metricas.tabela_texto(manifesto, itens, 10, pasta)
+        valores = {r["metrica"]: r for r in tabela}
+        self.assertAlmostEqual(valores["fidelidade"]["valor"], 2 / 3)
+        self.assertEqual(valores["correcao_humana"]["valor"], 0.5)
+        self.assertAlmostEqual(valores["kappa_cohen"]["valor"], 0.4)
+        self.assertEqual(valores["kappa_cohen"]["n_unidades"], 3)
 
 
 class PassagemFonte(unittest.TestCase):
@@ -460,8 +502,12 @@ class DoencaNaResposta(unittest.TestCase):
         itens = [item("certa", modo="vlm", imagem_sha256="hash-conhecido", visual={"classe": "black_rot"}),
                  item("externa", modo="vlm", imagem_sha256="hash-externo", imagem="Esca_0.jpg"),
                  item("sem_hash", modo="vlm", imagem_sha256=None)]
-        linhas = [{"chave_resposta": i["chave"], "pedido_identificacao": "S", "classe_resposta": "esca",
+        for i in itens:
+            i["partes"] = [{"texto": "A hipótese é esca.", "fontes": [], "trechos": []}]
+        linhas = [{"id_afirmacao": f"{i['chave']}:1", "chave_resposta": i["chave"],
+                   "pedido_identificacao": "S", "classe_resposta": "esca",
                    "suportada": "S", "resposta_correta": "N"} for i in itens]
+        linhas.append({**linhas[0], "imagem_sha256": "outra-foto", "suportada": "N", "classe_resposta": "black_rot"})
         with tempfile.TemporaryDirectory() as tmp, patch.object(metricas, "ler_json", return_value={"imagens": [
             {"sha256": "hash-conhecido", "classe": "esca"}, {"sha256": None, "classe": "esca"},
         ]}):
@@ -491,8 +537,8 @@ class DoencaNaResposta(unittest.TestCase):
         manifesto = {"execucao": "ensaio", "parametros": {
             "tipo": "resposta_imagem", "configuracoes": {m: carregar_config(m).model_dump() for m in modos},
         }}
-        itens = [item(m, modo=m, imagem_sha256=referencia["sha256"]) for m in modos]
-        linhas = [{"chave_resposta": m, "pedido_identificacao": "S", "classe_resposta": referencia["classe"]}
+        itens = [item(m, modo=m, imagem_sha256=referencia["sha256"], partes=[{"texto": "Ensaio."}]) for m in modos]
+        linhas = [{"id_afirmacao": f"{m}:1", "chave_resposta": m, "pedido_identificacao": "S", "classe_resposta": referencia["classe"]}
                   for m in modos]
         with tempfile.TemporaryDirectory() as tmp:
             raiz = Path(tmp)
@@ -523,9 +569,10 @@ class DoencaNaResposta(unittest.TestCase):
                     "config_cnn": avaliar.config_cnn().model_dump(mode="json"), "checkpoint_cnn_sha256": "cnn-ensaio",
                     "indice_qdrant": {"colecao": "ensaio", "payloads_sha256": "indice-ensaio"},
                 }}
-                itens = [item(modo, modo=modo, pergunta=pergunta, imagem_sha256=resumo, referencia=None) for modo in modos]
+                itens = [item(modo, modo=modo, pergunta=pergunta, imagem_sha256=resumo, referencia=None,
+                              partes=[{"texto": "Ensaio."}]) for modo in modos]
                 execucoes[nome] = (manifesto, itens)
-                linhas = [{"chave_resposta": modo, "pedido_identificacao": "S", "classe_resposta": classe}
+                linhas = [{"id_afirmacao": f"{modo}:1", "chave_resposta": modo, "pedido_identificacao": "S", "classe_resposta": classe}
                           for modo in modos]
                 metricas.csv_gravar(raiz / f"fidelidade/{nome}/consenso.csv", metricas.COLUNAS_ANOTACAO, linhas)
             with patch.object(metricas, "PAPER", raiz), patch.object(metricas, "carregar", side_effect=execucoes.__getitem__), \
