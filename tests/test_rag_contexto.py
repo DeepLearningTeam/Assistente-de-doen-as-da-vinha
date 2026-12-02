@@ -87,14 +87,40 @@ class ContextoTest(unittest.TestCase):
         self.assertEqual(resposta.motivo, "referencia_ambigua")
         pesquisa.assert_not_called()
 
-    def test_nova_fotografia_nao_herda_correcao_de_outro_caso(self):
+    def test_novo_envio_isola_o_contexto_da_fotografia_anterior(self):
+        pergunta = "E nesta folha?"
+        ambito = Ambito(tema="viticultura", seguimento=True, usa_imagem=True, consulta=pergunta)
+        visual = Visual(motor="VLM", estado="ok", classe="esca")
+        fonte = {**PASSAGEM, "titulo": "Documento sobre esca", "texto": "A esca afeta a videira."}
+        with patch("src.rag.decidir_ambito", return_value=ambito) as decidir, \
+                patch("src.rag.analisar_vlm", return_value=visual), \
+                patch("src.rag.recuperar", return_value=[fonte]) as pesquisar, \
+                patch("src.rag.gerar_partes", return_value=([Parte(fonte["texto"], [1])], "")) as gerar, \
+                patch("src.rag.confirmar_suporte", return_value=True):
+            resposta = responder(pergunta, "vlm_rag", historico_com_correcao(), Image.new("RGB", (20, 20)))
+        self.assertEqual(resposta.estado, "resposta")
+        self.assertEqual(decidir.call_args.args[2], [])
+        self.assertEqual(pesquisar.call_args.args[1], f"{pergunta} Esca")
+        self.assertEqual(len(gerar.call_args.args[1]), 2)
+
+    def test_seguimento_de_nova_fotografia_isola_o_contexto_anterior(self):
         historico = historico_com_correcao()
         historico.append(historico[0])
         consulta = "Como prevenir esca?"
         ambito = Ambito(tema="viticultura", seguimento=True, usa_imagem=False, consulta=consulta)
-        with patch("src.rag.decidir_ambito", return_value=ambito), patch("src.rag.recuperar", return_value=[]) as pesquisa:
+        with patch("src.rag.decidir_ambito", return_value=ambito) as decidir, \
+                patch("src.rag.recuperar", return_value=[]) as pesquisa:
             responder("Como prevenir essa doença?", "vlm_rag", historico)
+        self.assertEqual(decidir.call_args.args[2], historico[-1:])
         self.assertEqual(pesquisa.call_args.args[1], consulta)
+
+    def test_reutilizacao_mantem_o_caso_e_rejeicao_de_novo_envio_fecha_o_anterior(self):
+        historico = historico_com_correcao()
+        reutilizada = {**historico[0], "com_foto": True, "nova_foto": False}
+        historico.append(reutilizada)
+        self.assertEqual(historico_util(historico, 6), historico)
+        rejeitada = {"com_foto": True, "nova_foto": True, "resposta": {"estado": "imagem_rejeitada"}}
+        self.assertEqual(historico_util([*historico, rejeitada], 6), [])
 
     def test_mudanca_de_tema_continua_a_ser_rejeitada(self):
         fora = Ambito(tema="fora", seguimento=False, usa_imagem=False, consulta="Receita de lasanha")

@@ -307,21 +307,22 @@ def criar_app():
             yield {estado_ui: aviso_html("A preparar a resposta no Ollama…")}
             try:
                 imagem_original = ler_imagem(caminho_foto) if caminho_foto else None
-                imagem_b64 = codificar_imagem(imagem_original) if imagem_original is not None else None
+                nova_foto = imagem_original is not None
+                imagem_b64 = codificar_imagem(imagem_original) if nova_foto else None
                 if not imagem_b64 and reutilizar:
                     imagem_b64 = chats.ultima_foto(chat)
                 imagem = descodificar_imagem(imagem_b64) if imagem_b64 else None
                 config = carregar_config(modo_escolhido)
                 # CNN recebe os píxeis originais; VLM mantém o JPEG existente.
-                if config.gerador == "llm" and imagem_original is not None:
+                if config.gerador == "llm" and nova_foto:
                     imagem = imagem_original
                 modelos = modelos_modo(modo_escolhido, config)
-                resposta = responder(texto, modo_escolhido, chat["turnos"], imagem, config=config)
+                resposta = responder(texto, modo_escolhido, chat["turnos"], imagem, config=config, nova_foto=nova_foto)
                 dados = resposta.model_dump(exclude={"chamadas", "recuperadas", "consulta"})
                 usa_foto = resposta.visual is not None and resposta.visual.estado != "rejeitada"
                 turno = {
                     "pergunta": (texto or "").strip() or PERGUNTA_FOTO, "modo": modo_escolhido,
-                    "com_foto": imagem is not None, "foto": imagem_b64 if usa_foto else None,
+                    "com_foto": imagem is not None, "nova_foto": nova_foto, "foto": imagem_b64 if usa_foto else None,
                     "resposta": dados,
                     "modelos": modelos, "criado": agora(),
                 }

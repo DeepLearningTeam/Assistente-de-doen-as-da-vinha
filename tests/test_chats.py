@@ -9,11 +9,13 @@ import gradio as gr
 import httpx
 from fastapi import FastAPI
 from gradio.state_holder import SessionState
+from PIL import Image
 
 from app.app import chat_gradio, criar_app, criar_tema, html_fontes, html_modelos
 from src import chats
 from src.apoio import ErroProjeto
 from src.config import carregar_config
+from src.imagem import Visual
 from src.rag import Resposta
 
 
@@ -190,6 +192,24 @@ class InterfaceTest(PastaConversasTest):
         self.assertEqual(reaberto_lateral[estado]["titulo"], "Renomeada")
         self.assertEqual(reaberto_lateral[evento.outputs[-1]]["value"], guardado["id"])
         self.assertEqual(reaberto_lateral[self.eventos["abrir_da_lateral"].outputs[-2]], "vlm")
+
+    def test_enviar_distingue_fotografia_nova_de_reutilizacao(self):
+        evento = self.eventos["enviar_turno"]
+        estado = evento.outputs[0]
+        caminho = Path(self.pasta.name) / "foto.png"
+        Image.new("RGB", (12, 8), "green").save(caminho)
+        resposta = Resposta(
+            estado="resposta", texto="Hipótese de esca.",
+            visual=Visual(motor="VLM", estado="ok", classe="esca", confianca=0.8),
+        )
+        with patch("app.app.responder", return_value=resposta) as responder:
+            envio = list(evento.fn(chats.novo_chat(), "Que doença é esta?", str(caminho), "vlm", False))[-1][estado]
+            list(evento.fn(envio, "E que sinais se veem?", None, "vlm", True))
+        self.assertEqual([c.kwargs["nova_foto"] for c in responder.call_args_list], [True, False])
+        self.assertEqual([c.args[3].size for c in responder.call_args_list], [(12, 8), (12, 8)])
+        turnos = chats.abrir(envio["id"])["turnos"]
+        self.assertEqual([t["nova_foto"] for t in turnos], [True, False])
+        self.assertTrue(all(t["com_foto"] and t["foto"] for t in turnos))
 
     def test_falha_de_gravacao_preserva_resposta_na_sessao(self):
         evento = self.eventos["enviar_turno"]

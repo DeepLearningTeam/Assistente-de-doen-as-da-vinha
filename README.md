@@ -148,7 +148,7 @@ Abrir o endereço local indicado no terminal. Introduzir uma pergunta, anexar um
 | VLM | Qwen2.5-VL | Qwen2.5-VL | Não |
 | VLM + RAG | Qwen2.5-VL | Qwen2.5-VL | Sim |
 
-Sem fotografia, os quatro modos aceitam texto e não carregam a CNN. A opção **Voltar a usar a última fotografia** está disponível quando a imagem do último turno com fotografia ficou guardada. **Mudar de modo mantém o histórico. Para comparar condições, iniciar uma Nova conversa por condição e voltar a selecionar o modo pretendido** (Nova conversa repõe LLM + CNN + RAG). O modelo recebe até seis turnos relevantes de histórico. Por baixo do seletor de modo aparecem o nome e a variante do modelo de resposta, o modelo de embeddings quando há RAG e o checkpoint da CNN quando aplicável.
+Sem fotografia, os quatro modos aceitam texto e não carregam a CNN. A opção **Voltar a usar a última fotografia** está disponível quando a imagem do último turno com fotografia ficou guardada. **Mudar de modo mantém o histórico. Para comparar condições, iniciar uma Nova conversa por condição e voltar a selecionar o modo pretendido** (Nova conversa repõe LLM + CNN + RAG). Cada novo envio de fotografia inicia outro caso na mesma conversa. O modelo recebe até seis turnos relevantes do caso atual. Por baixo do seletor de modo aparecem o nome e a variante do modelo de resposta, o modelo de embeddings quando há RAG e o checkpoint da CNN quando aplicável.
 
 As conversas são guardadas automaticamente após cada resposta em `runs/chats/`.
 

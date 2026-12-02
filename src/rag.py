@@ -139,6 +139,13 @@ REFERENCIA_HISTORICO = re.compile(
 
 
 def historico_util(turnos, limite):
+    # Uma nova fotografia inicia outro caso, mesmo quando acaba rejeitada.
+    for i in reversed(range(len(turnos))):
+        turno = turnos[i]
+        tinha_foto = turno.get("com_foto") or turno.get("foto") or turno["resposta"].get("visual")
+        if turno.get("nova_foto", tinha_foto):
+            turnos = turnos[i:]
+            break
     # Não transformar recusas de âmbito nem erros de imagem em factos do diálogo.
     validos = [t for t in turnos if t["resposta"]["estado"] in {"resposta", "recusa", "correcao", "esclarecimento"}]
     return validos[-limite:]
@@ -357,7 +364,7 @@ def verificar_adequacao(config, pergunta, partes, registo):
                      Adequacao, limite=60, deterministico=True, registo=registo, etapa="verificar_resposta").adequada
 
 
-def responder(pergunta, modo, historico=(), imagem=None, *, config=None, registar=False):
+def responder(pergunta, modo, historico=(), imagem=None, *, config=None, registar=False, nova_foto=True):
     """A interface e a avaliação chamam exatamente a mesma função."""
     config = config or carregar_config(modo)
     pergunta = (pergunta or "").strip()
@@ -367,7 +374,7 @@ def responder(pergunta, modo, historico=(), imagem=None, *, config=None, regista
         raise ErroProjeto("A pergunta pode ter até 2000 carateres.")
 
     chamadas = [] if registar else None
-    contexto = historico_util(historico, config.historico_turnos)
+    contexto = [] if imagem is not None and nova_foto else historico_util(historico, config.historico_turnos)
     pergunta = pergunta or PERGUNTA_FOTO
     ambito = decidir_ambito(config, pergunta, contexto, imagem is not None, chamadas)
     if ambito.tema == "fora":
