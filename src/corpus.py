@@ -17,8 +17,6 @@ from .apoio import ErroProjeto, RAIZ, agora, escrever_atomico, gravar_json, ler_
 CSV_CORPUS = RAIZ / "data/corpus.csv"
 PASTA_PDF = RAIZ / "data/docs"
 ESTADOS_INDICE = {"sim", "condicional"}
-# Estes documentos do Grupo 2 são reservados mesmo que o CSV seja editado por engano.
-HOLDOUT = {"D10", "D11", "D12", "D14"}
 
 
 def ler_corpus():
@@ -42,7 +40,7 @@ def ler_corpus():
 def selecionadas(fontes):
     return {
         doc: f for doc, f in fontes.items()
-        if f["indexar"] in ESTADOS_INDICE and doc not in HOLDOUT
+        if f["indexar"] in ESTADOS_INDICE
     }
 
 

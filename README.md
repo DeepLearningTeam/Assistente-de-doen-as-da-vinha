@@ -123,7 +123,7 @@ Os modos sem RAG funcionam sem credenciais Qdrant. Sem fotografia, a CNN não é
 
 A pesquisa documental integrada utiliza `BAAI/bge-m3` por SentenceTransformers, vetores densos normalizados com 1024 dimensões, `Qdrant/bm25` em português, fusão RRF de 30 candidatos, `BAAI/bge-reranker-v2-m3` e cinco passagens finais. Estes modelos são descarregados do Hugging Face na primeira consulta e executados localmente. A primeira execução exige Internet e pode demorar e ocupar vários GB.
 
-A coleção deve ter os vetores nomeados `vetor_denso` (1024, Cosine) e `bm25` (IDF), e os payloads documentais da coleção original. `info` verifica o esquema, páginas, campos e documentos reservados; mostra também documentos em falta. Isso não prova quais os pesos/revisões usados originalmente: a proveniência deve ser confirmada nos registos de construção da coleção. Consultar [INTEGRACAO_RAG.md](INTEGRACAO_RAG.md).
+A coleção deve ter os vetores nomeados `vetor_denso` (1024, Cosine) e `bm25` (IDF), e os payloads documentais da coleção original. `info` verifica o esquema e os payloads e identifica documentos fora da seleção da coluna `indexar` de `data/corpus.csv`. Também mostra documentos em falta. A confirmação dos pesos e revisões usados originalmente depende dos registos de construção da coleção. Consultar [INTEGRACAO_RAG.md](INTEGRACAO_RAG.md).
 
 ### 3.3. Abrir a interface
 

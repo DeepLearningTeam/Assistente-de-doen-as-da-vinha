@@ -68,7 +68,7 @@ class Integracao(unittest.TestCase):
             sparse_vectors_config={"bm25": SparseVectorParams(modifier=Modifier.IDF)},
         )
         pontos = []
-        for numero, doc in enumerate(("D02", "D10", "D14"), 1):
+        for numero, doc in enumerate(("D02", "D07", "D10", "D14"), 1):
             pontos.append(PointStruct(id=numero, payload=passagem(doc), vector={
                 "vetor_denso": [1.0] + [0.0] * 1023,
                 "bm25": SparseVector(indices=[1], values=[1.0]),
@@ -88,14 +88,20 @@ class Integracao(unittest.TestCase):
             self.addCleanup(p.stop)
         self.addCleanup(self.client.close)
 
-    def test_hibrida_recupera_passagem_e_exclui_holdout(self):
+    def test_pesquisa_hibrida_e_densa_respeitam_indexar_do_csv(self):
         corpus = ler_corpus()
-        corpus["D14"]["indexar"] = "sim"  # Simula a inclusão acidental no CSV.
-        with patch.object(indice, "ler_corpus", return_value=corpus):
-            resultados = indice.recuperar(self.cfg, "Por que feridas entra o fungo?")
-        self.assertEqual([(r["doc"], r["pagina"]) for r in resultados], [("D02", 6)])
-        self.assertIn("feridas de poda", resultados[0]["texto"])
-        self.assertEqual(resultados[0]["similaridade"], 0.95)
+        corpus["D02"]["indexar"] = "não"
+        corpus["D14"]["indexar"] = "sim"
+        for pesquisa in ("hibrida", "denso"):
+            with self.subTest(pesquisa=pesquisa):
+                cfg = self.cfg.model_copy(update={"pesquisa": pesquisa})
+                resultados = indice.recuperar(cfg, "Por que feridas entra o fungo?")
+                self.assertEqual([(r["doc"], r["pagina"]) for r in resultados], [("D02", 6)])
+                self.assertIn("feridas de poda", resultados[0]["texto"])
+                self.assertEqual(resultados[0]["similaridade"], 0.95)
+                with patch.object(indice, "ler_corpus", return_value=corpus):
+                    resultados = indice.recuperar(cfg, "Por que feridas entra o fungo?")
+                self.assertEqual([r["doc"] for r in resultados], ["D14"])
 
     def test_resposta_cita_documento_pagina_e_link(self):
         from app.app import chat_gradio
@@ -143,9 +149,15 @@ class Integracao(unittest.TestCase):
         self.assertEqual(resposta.estado, "recusa")
         self.assertEqual(resposta.motivo, "evidencia_insuficiente")
 
-    def test_diagnostico_deteta_colecao_contaminada(self):
-        with self.assertRaisesRegex(ErroProjeto, r"reservados=.*D10.*D14"):
+    def test_diagnostico_respeita_selecao_do_csv(self):
+        with self.assertRaisesRegex(ErroProjeto, r"fora da seleção.*D07.*D10.*D14"):
             indice.descrever_colecao(self.cfg)
+        corpus = ler_corpus()
+        for doc in ("D07", "D10", "D14"):
+            corpus[doc]["indexar"] = "condicional"
+        with patch.object(indice, "ler_corpus", return_value=corpus):
+            info = indice.descrever_colecao(self.cfg)
+        self.assertEqual(info["documentos"], ["D02", "D07", "D10", "D14"])
 
     def test_esquema_incompativel(self):
         self.client.create_collection("errada", vectors_config=VectorParams(size=4, distance=Distance.COSINE))

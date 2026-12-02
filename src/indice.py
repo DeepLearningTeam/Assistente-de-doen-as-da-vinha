@@ -16,7 +16,7 @@ from qdrant_client.models import (
 
 from .apoio import ErroProjeto, RAIZ
 from .config import carregar_config
-from .corpus import HOLDOUT, ler_corpus, selecionadas
+from .corpus import ler_corpus, selecionadas
 
 NOME_VETOR_DENSO = "vetor_denso"
 NOME_VETOR_ESPARSO = "bm25"
@@ -75,7 +75,6 @@ def validar_colecao(client, config):
 
 
 def filtro_corpus():
-    # Impede que fontes reservadas entrem nas respostas numa coleção contaminada.
     return Filter(must=[
         FieldCondition(key="doc_id", match=MatchAny(any=list(selecionadas(ler_corpus())))),
         FieldCondition(key="estado_fonte", match=MatchAny(any=["sim", "condicional"])),
@@ -167,9 +166,10 @@ def descrever_colecao(config):
     """Inspeção integral de payloads, só de leitura, para diagnóstico e avaliação."""
     client = obter_cliente()
     info = validar_colecao(client, config)
-    linhas, docs, reservados, invalidos = [], set(), set(), 0
+    linhas, docs, invalidos = [], set(), 0
     offset = None
     fontes = ler_corpus()
+    selecionados = set(selecionadas(fontes))
     while True:
         pontos, offset = client.scroll(config.qdrant_colecao, limit=256, offset=offset,
                                        with_payload=True, with_vectors=False)
@@ -177,8 +177,6 @@ def descrever_colecao(config):
             payload = p.payload or {}
             doc = payload.get("doc_id", "")
             docs.add(doc)
-            if doc in HOLDOUT:
-                reservados.add(doc)
             try:
                 normalizar_passagem({**payload, "id": str(p.id), "score": 0})
                 if doc not in fontes or payload["pagina"] > int(fontes[doc]["paginas"]):
@@ -190,11 +188,14 @@ def descrever_colecao(config):
             linhas.append(json.dumps({"id": str(p.id), "payload": payload}, sort_keys=True, ensure_ascii=False))
         if offset is None:
             break
-    if not linhas or invalidos or reservados:
-        raise ErroProjeto(f"Coleção vazia/incompatível: payloads inválidos={invalidos}, reservados={sorted(reservados)}.")
+    excluidos = sorted(doc for doc in docs if isinstance(doc, str) and doc not in selecionados)
+    if not linhas or invalidos or excluidos:
+        raise ErroProjeto(
+            f"Coleção vazia/incompatível: payloads inválidos={invalidos}, documentos fora da seleção={excluidos}."
+        )
     return {
         "colecao": config.qdrant_colecao, "pontos": info.points_count, "documentos": sorted(docs),
-        "documentos_em_falta": sorted(set(selecionadas(fontes)) - docs),
+        "documentos_em_falta": sorted(selecionados - docs),
         "payloads_sha256": hashlib.sha256("\n".join(sorted(linhas)).encode()).hexdigest(),
         "proveniencia": "Confirmar nos registos de construção os pesos BGE-M3, revisão, BM25 português e extração; o esquema não prova a proveniência.",
     }
