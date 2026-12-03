@@ -81,9 +81,10 @@ def filtro_corpus():
     ])
 
 
-def recuperar_candidatos(pergunta, client, modo="hibrida", k=30, config=None):
+def recuperar_candidatos(pergunta, client, modo="hibrida", k=None, config=None):
     """Fase 1 (Qdrant): pesquisa densa ou híbrida com fusão RRF."""
     config = config or carregar_config()
+    k = config.k_candidatos if k is None else k
     filtro = filtro_corpus()
     denso = obter_modelo_bge(config.embeddings_modelo).encode(
         [pergunta], normalize_embeddings=True,
@@ -122,7 +123,7 @@ def reranquear(pergunta, candidatos, config=None):
 
 
 def pesquisar_query_qdrant(pergunta, client, modo="hibrida", usar_reranker=True,
-                           k_candidatos=30, limiar=None, config=None):
+                           k_candidatos=None, limiar=None, config=None):
     config = config or carregar_config()
     candidatos = recuperar_candidatos(pergunta, client, modo, k_candidatos, config)
     if usar_reranker:

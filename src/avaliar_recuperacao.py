@@ -48,7 +48,7 @@ def main():
     ap.add_argument("-k", type=int, default=5)
     ap.add_argument("--saida", help="CSV com o resultado por pergunta")
     ap.add_argument("--reranker", action="store_true", help="reordena os candidatos com o cross-encoder")
-    ap.add_argument("--candidatos", type=int, default=30)
+    ap.add_argument("--candidatos", type=int, help="por omissão, usa k_candidatos da configuração")
     ap.add_argument("--limite", type=int, help="Ensaio curto apenas na validação.")
     args = ap.parse_args()
 
@@ -57,17 +57,18 @@ def main():
         if args.limite < 1 or args.split != "validacao":
             ap.error("--limite exige um número positivo e --split validacao.")
         perguntas = perguntas[:args.limite]
-    if not 1 <= args.k <= 10 or args.candidatos < args.k:
+    config = carregar_config()
+    candidatos = config.k_candidatos if args.candidatos is None else args.candidatos
+    if not 1 <= args.k <= 10 or candidatos < args.k:
         ap.error("Utilizar 1 <= k <= 10 e candidatos >= k.")
-    config = carregar_config().model_copy(update={"top_k": args.k, "pesquisa": args.modo,
-                                                  "k_candidatos": args.candidatos})
+    config = config.model_copy(update={"top_k": args.k, "pesquisa": args.modo, "k_candidatos": candidatos})
     client = obter_cliente()
     info = descrever_colecao(config)
     print(json.dumps(info, ensure_ascii=False))
     indexados = set(info["documentos"])
 
     print(f"Split: {args.split} | modo: {args.modo} | reranker: {args.reranker} | "
-          f"candidatos: {args.candidatos} | perguntas: {len(perguntas)} | "
+          f"candidatos: {config.k_candidatos} | perguntas: {len(perguntas)} | "
           f"documentos no índice: {len(indexados)}")
     print("Estado de validação:",
           dict(Counter(q["estado_validacao"] for q in perguntas)))

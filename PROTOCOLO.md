@@ -51,7 +51,7 @@ Reparações e revisões preservam o sistema comum, com instruções adicionais 
 
 O modelo recebe o enunciado. A referência, a página e a ação esperada nunca são usadas para formular o prompt nem para escolher a consulta. A aplicação mantém o histórico ao mudar de modo; para ensaios manuais é obrigatório começar uma conversa nova por condição e voltar a selecionar o modo (Nova conversa repõe LLM + CNN + RAG). Uma resposta com RAG no histórico pode informar uma condição sem RAG. As referências ficam apenas no registo da avaliação.
 
-Na aplicação, uma etapa de âmbito filtra pedidos fora da viticultura e ajuda a resolver seguimentos. O RAG recupera até 30 candidatos por BGE-M3 normalizado e BM25 em português, funde por RRF no Qdrant e reordena por cross-encoder BGE-reranker-v2-m3 (máximo de 512 tokens por par). Conserva cinco passagens antes do corte para o Recall@5; a condição reforçada só fornece à geração as que atingem 0,60 no reranker. O corte é aplicado uma vez. A coluna `indexar` do corpus define os documentos elegíveis para a indexação e a pesquisa. A avaliação inspeciona a coleção e recusa payloads inválidos e documentos fora dessa seleção. Se a evidência não chegar, a resposta é uma recusa. Para cada afirmação documental, o programa valida os identificadores e apresenta as citações com documento, página física do PDF e data. Cada passagem citada tem o seu cartão, mesmo quando várias passagens pertencem à mesma página. A verificação automática usa os excertos citados. A fidelidade é avaliada por pessoas.
+Na aplicação, uma etapa de âmbito filtra pedidos fora da viticultura e ajuda a resolver seguimentos. O RAG recupera até 10 candidatos por BGE-M3 normalizado e BM25 em português, funde por RRF no Qdrant e reordena por cross-encoder BGE-reranker-v2-m3 (máximo de 512 tokens por par). Conserva cinco passagens antes do corte para o Recall@5; a condição reforçada só fornece à geração as que atingem 0,607 no reranker. O corte é aplicado uma vez. A coluna `indexar` do corpus define os documentos elegíveis para a indexação e a pesquisa. A avaliação inspeciona a coleção e recusa payloads inválidos e documentos fora dessa seleção. Se a evidência não chegar, a resposta é uma recusa. Para cada afirmação documental, o programa valida os identificadores e apresenta as citações com documento, página física do PDF e data. Cada passagem citada tem o seu cartão, mesmo quando várias passagens pertencem à mesma página. A verificação automática usa os excertos citados. A fidelidade é avaliada por pessoas.
 
 A recusa reforçada também verifica se um edital, despacho ou circular explicitamente pedido pelo número consta dos títulos dos documentos selecionados no corpus para indexação. Uma menção desse ato noutro documento não é evidência do seu conteúdo. A regra consulta os metadados do corpus.
 
@@ -100,9 +100,9 @@ O teste interno já foi observado durante o desenvolvimento da CNN. Contém seis
 |---|---|
 | LLM / VLM | `qwen3:1.7b-q4_K_M` / `qwen2.5vl:3b-q4_K_M`, Ollama local, LangChain |
 | Embeddings | `BAAI/bge-m3`, SentenceTransformers, normalizados, 1024 dimensões |
-| Pesquisa | Qdrant, `vetor_denso` Cosine + `bm25` com IDF, BM25 português, RRF, 30 candidatos |
+| Pesquisa | Qdrant, `vetor_denso` Cosine + `bm25` com IDF, BM25 português, RRF, 10 candidatos |
 | Reordenação | `BAAI/bge-reranker-v2-m3`, pares até 512 tokens, cinco resultados |
-| Corte reforçado | Score do reranker >= 0,60; sem corte na ablação |
+| Corte reforçado | Score do reranker >= 0,607; sem corte na ablação |
 | Ingestão nova | Markdown por página, cabeçalhos, chunks 1200, sobreposição 200, mínimo 50 carateres; OCR registado |
 | Contexto de geração | 8192 tokens; até seis turnos na aplicação, zero nos ensaios |
 | Limite de geração | 1500 tokens por tentativa em todos os modos, com ou sem fotografia, incluindo reparações e revisões da resposta |
