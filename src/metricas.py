@@ -3,6 +3,7 @@ import argparse
 import csv
 import hashlib
 import io
+import json
 import random
 import re
 from collections import Counter, defaultdict
@@ -12,7 +13,7 @@ from statistics import mean, stdev
 
 import numpy as np
 
-from .apoio import ErroProjeto, FICHEIRO_SPLITS, RAIZ, escrever_atomico, ler_json
+from .apoio import ErroProjeto, FICHEIRO_SPLITS, RAIZ, escrever_atomico, gravar_json, ler_json, sha256
 from .avaliar import caminho_execucao
 from .imagem import CLASSES
 from .preparar_cnn import SEED_MODELO
@@ -27,8 +28,9 @@ COLUNAS_ANOTACAO = (
     "id_afirmacao", "chave_resposta", "id_pergunta", "condicao", "temperatura", "repeticao",
     "pergunta", "afirmacao", "fonte_citada", "trechos_no_json", "resposta_ref",
     "suportada", "correta_face_referencia", "resposta_correta", "tipo_erro", "anotador",
-    "classe_resposta", "imagem_sha256", "pedido_identificacao",
+    "classe_resposta", "imagem_sha256", "pedido_identificacao", "origem_sha256",
 )
+FOLHAS_ANOTACAO = ("anotador_1.csv", "anotador_2.csv", "consenso.csv")
 COLUNAS_RESULTADOS = (
     "execucao", "split", "via", "modelo", "config", "seed", "repeticao",
     "id_pergunta_ou_imagem", "temperatura", "metrica", "valor", "data", "commit",
@@ -100,18 +102,23 @@ def partes_anotaveis(item, tipo):
             yield numero, parte
 
 
-def filtrar_anotacoes(linhas, itens, tipo):
-    originais = {f"{item['chave']}:{numero}": item for item in itens
-                 for numero, _ in partes_anotaveis(item, tipo)}
+def assinatura_json(dados):
+    return hashlib.sha256(json.dumps(dados, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def filtrar_anotacoes(linhas, itens, tipo, nome):
+    originais = {f"{item['chave']}:{numero}": (item, numero, parte) for item in itens
+                 for numero, parte in partes_anotaveis(item, tipo)}
     validas = {}
     for linha in linhas:
         identificador = linha.get("id_afirmacao") or ""
         chave = linha.get("chave_resposta") or ""
         # Uma divisão manual pode acrescentar um sufixo ao ID exportado.
         base = re.match(rf"{re.escape(chave)}:\d+", identificador)
-        item = originais.get(base.group()) if base else None
-        if item is None:
+        original = originais.get(base.group()) if base else None
+        if original is None:
             continue
+        item, numero, parte = original
         if tipo == "texto":
             try:
                 temperatura = float(linha.get("temperatura") or "")
@@ -123,6 +130,20 @@ def filtrar_anotacoes(linhas, itens, tipo):
                 continue
         if tipo == "resposta_imagem" and linha.get("imagem_sha256") not in {None, "", item.get("imagem_sha256")}:
             continue
+        assinatura = linha.get("origem_sha256")
+        if assinatura:
+            if assinatura != assinatura_json([nome, item, numero]):
+                continue
+        else:
+            # Nas folhas antigas, verificar o texto e as fontes que foram exportados.
+            afirmacao = " ".join((linha.get("afirmacao") or "").split())
+            texto = " ".join(parte["texto"].split())
+            excerto = identificador != base.group() and afirmacao and afirmacao in texto
+            if afirmacao != texto and not excerto:
+                continue
+            if any((linha.get(campo) or "") != " | ".join(parte.get(campo_parte, []))
+                   for campo, campo_parte in (("fonte_citada", "fontes"), ("trechos_no_json", "trechos"))):
+                continue
         if identificador in validas and validas[identificador] != linha:
             raise ErroProjeto(f"{identificador}: ID de afirmação repetido com dados diferentes.")
         validas[identificador] = linha
@@ -146,9 +167,10 @@ def preparar_anotacao(nome, destino=PAPER / "fidelidade"):
                 "repeticao": item.get("repeticao", 1), "pergunta": ref["pergunta"], "afirmacao": parte["texto"],
                 "fonte_citada": " | ".join(parte["fontes"]), "trechos_no_json": " | ".join(parte["trechos"]),
                 "resposta_ref": ref["resposta_ref"], "imagem_sha256": item.get("imagem_sha256", ""),
+                "origem_sha256": assinatura_json([nome, item, numero]),
             })
     pasta = destino / nome
-    for nome_csv in ("anotador_1.csv", "anotador_2.csv", "consenso.csv"):
+    for nome_csv in FOLHAS_ANOTACAO:
         caminho = pasta / nome_csv
         if caminho.exists():
             print(f"Já existe: {caminho}")
@@ -380,16 +402,14 @@ def pontuacoes_texto(grupos, anotacoes, k, fontes=None):
         por_resposta = agrupar(rotulos, lambda r: r["chave_resposta"])
         classes = {}
         for chave, linhas in por_resposta.items():
-            nomes = {r.get("classe_resposta", "").strip().casefold() for r in linhas}
+            nomes = {(r.get("classe_resposta") or "").strip().casefold() for r in linhas}
             nomes.discard("")
             if len(nomes) > 1:
                 raise ErroProjeto(f"{chave}: classe_resposta contraditória na folha de consenso.")
             if nomes:
                 classes[chave] = nomes.pop()
-        if rotulos:
-            por_metrica["cobertura_anotacao_classe"].append((
-                sum(i["chave"] in classes for i in itens), len(itens),
-            ))
+        if chaves_respondidas:
+            por_metrica["cobertura_anotacao_classe"].append((len(classes), len(chaves_respondidas)))
         pares_classe = [
             (a, b) for a, b in pares
             if all(classes.get(i["chave"]) not in {None, "sem_classe", "indeterminada"} for i in (a, b))
@@ -412,8 +432,9 @@ def pontuacoes_texto(grupos, anotacoes, k, fontes=None):
 def tabela_texto(manifesto, itens, bootstrap, pasta_anotacoes):
     nome = manifesto["execucao"]
     pasta = pasta_anotacoes / nome
-    consenso = filtrar_anotacoes(csv_ler(pasta / "consenso.csv"), itens, "texto")
-    pares_de_anotadores = [filtrar_anotacoes(csv_ler(pasta / f"anotador_{n}.csv"), itens, "texto") for n in (1, 2)]
+    consenso = filtrar_anotacoes(csv_ler(pasta / "consenso.csv"), itens, "texto", nome)
+    pares_de_anotadores = [filtrar_anotacoes(csv_ler(pasta / folha), itens, "texto", nome)
+                            for folha in FOLHAS_ANOTACAO[:2]]
     tabela = []
     fidelidades = {}
     for (modo, temp), condicao in agrupar(itens, lambda i: (i["modo"], i["temperatura"])).items():
@@ -574,26 +595,48 @@ def resultados_item(manifesto, item):
     return [{**base, "metrica": chave, "valor": valor} for chave, valor in valores.items()]
 
 
-def pontuacoes_doenca_resposta(itens, anotacoes, referencias):
+def valor_anotado(linhas, campo, chave):
+    valores = {(r.get(campo) or "").strip().casefold() for r in linhas}
+    valores.discard("")
+    if len(valores) > 1:
+        raise ErroProjeto(f"{chave}: {campo} contraditório no consenso.")
+    return next(iter(valores), "")
+
+
+def pedidos_identificacao(itens, por_resposta):
+    """O pedido é uma propriedade do par fotografia/pergunta, comum aos modos."""
+    pares, pedidos = {}, {}
+    for item in itens:
+        chave = item["chave"]
+        par = (item.get("imagem_sha256"), item.get("pergunta"))
+        pares[chave] = par if all(par) else (chave,)
+        pedido = valor_anotado(por_resposta[chave], "pedido_identificacao", chave)
+        if not pedido:
+            continue
+        if pedido not in {"s", "n"}:
+            raise ErroProjeto(f"{chave}: pedido_identificacao exige S, N ou vazio.")
+        if pedidos.setdefault(pares[chave], pedido) != pedido:
+            raise ErroProjeto(f"{chave}: pedido_identificacao contraditório para o mesmo par fotografia/pergunta.")
+    return {chave: pedidos.get(par, "") for chave, par in pares.items()}
+
+
+def pontuacoes_doenca_resposta(itens, anotacoes, referencias, pedidos=None):
     """Compara a identificação no texto, uma vez por resposta, com a referência por hash."""
     por_resposta = agrupar(anotacoes, lambda r: r["chave_resposta"])
+    if pedidos is None:
+        pedidos = pedidos_identificacao(itens, por_resposta)
     contagens = Counter({nome: 0 for nome in (
         "acertos", "erros", "recusas", "sem_identificacao", "falhas",
-        "anotacoes_pendentes", "sem_referencia", "pedidos_pendentes", "fora_identificacao",
+        "anotacoes_pendentes", "sem_referencia", "pedidos_pendentes", "fora_identificacao", "fora_populacao",
     )})
     for item in itens:
-        campos = {}
-        for campo in ("pedido_identificacao", "classe_resposta"):
-            valores = {(r.get(campo) or "").strip().casefold() for r in por_resposta[item["chave"]]}
-            valores.discard("")
-            if len(valores) > 1:
-                raise ErroProjeto(f"{item['chave']}: {campo} contraditório no consenso.")
-            campos[campo] = next(iter(valores), "")
-        pedido, classe = campos["pedido_identificacao"], campos["classe_resposta"]
-        if pedido not in {"", "s", "n"}:
-            raise ErroProjeto(f"{item['chave']}: pedido_identificacao exige S, N ou vazio.")
+        chave = item["chave"]
+        pedido = pedidos[chave]
+        classe = valor_anotado(por_resposta[chave], "classe_resposta", chave)
         referencia = referencias.get(item.get("imagem_sha256"))
-        if not pedido:
+        if referencia == "outro":
+            estado = "fora_populacao"
+        elif not pedido:
             estado = "pedidos_pendentes"
         elif pedido == "n":
             estado = "fora_identificacao"
@@ -616,12 +659,15 @@ def pontuacoes_doenca_resposta(itens, anotacoes, referencias):
 
 def valores_doenca_resposta(contagens):
     total = sum(contagens.values())
-    pedidos = total - contagens["pedidos_pendentes"] - contagens["fora_identificacao"]
+    elegiveis = total - contagens["fora_populacao"]
+    pedidos = elegiveis - contagens["pedidos_pendentes"] - contagens["fora_identificacao"]
     avaliadas = sum(contagens[n] for n in ("acertos", "erros", "recusas", "sem_identificacao", "falhas"))
     valores = {
         "acuracia_doenca_resposta": (contagens["acertos"] / avaliadas if avaliadas else None, avaliadas),
         "cobertura_acuracia_doenca_resposta": (avaliadas / pedidos if pedidos else None, pedidos),
-        "cobertura_pedido_identificacao": ((total - contagens["pedidos_pendentes"]) / total if total else None, total),
+        "cobertura_pedido_identificacao": (
+            (elegiveis - contagens["pedidos_pendentes"]) / elegiveis if elegiveis else None, elegiveis,
+        ),
     }
     valores.update({f"doenca_resposta_n_{nome}": (n, total) for nome, n in contagens.items()})
     return valores
@@ -646,11 +692,12 @@ def tabela_respostas_imagem(manifesto, itens, pasta_anotacoes, dados_imagem=None
     """Qualidade anotada e identificação na resposta, separadas da classificação visual."""
     consenso = csv_ler(pasta_anotacoes / manifesto["execucao"] / "consenso.csv")
     referencias, splits = referencias_respostas_imagem() if dados_imagem is None else dados_imagem
+    anotacoes = filtrar_anotacoes(consenso, itens, "resposta_imagem", manifesto["execucao"])
+    pedidos = pedidos_identificacao(itens, agrupar(anotacoes, lambda r: r["chave_resposta"]))
     resumo = manifesto["parametros"].get("imagem_sha256", itens[0].get("imagem_sha256") if itens else None)
     split = splits.get(resumo, SPLIT_DESCONHECIDO)
     tabela = []
     for modo, grupo in agrupar(itens, lambda i: i["modo"]).items():
-        anotacoes = filtrar_anotacoes(consenso, grupo, "resposta_imagem")
         base = {
             "execucao": manifesto["execucao"], "split": split, "condicao": modo,
             "modelo": manifesto["parametros"]["configuracoes"][modo]["vlm_modelo" if modo.startswith("vlm") else "llm_modelo"],
@@ -670,7 +717,7 @@ def tabela_respostas_imagem(manifesto, itens, pasta_anotacoes, dados_imagem=None
         if corretas:
             tabela.append(linha_tabela(base, "correcao_humana", corretas.count("S") / len(corretas),
                                        len(corretas), "resposta"))
-        for metrica, (valor, n) in pontuacoes_doenca_resposta(grupo, anotacoes, referencias).items():
+        for metrica, (valor, n) in pontuacoes_doenca_resposta(grupo, anotacoes, referencias, pedidos).items():
             tabela.append(linha_tabela(base, metrica, valor, n, "resposta"))
     return tabela
 
@@ -711,9 +758,27 @@ def resumir(nomes, destino, bootstrap):
     resultados, texto, imagem, respostas_imagem = [], [], [], []
     execucoes_foto = {}
     dados_imagem = None
+    execucoes_exportadas = []
+    ficheiros = {}
+    pasta_anotacoes = PAPER / "fidelidade"
+
+    def registar(caminho):
+        if caminho not in ficheiros:
+            ficheiros[caminho] = sha256(caminho) if caminho.is_file() else None
+
+    registar(Path(__file__))
     for nome in nomes:
         manifesto, itens = carregar(nome)
-        if manifesto["parametros"]["tipo"] == "resposta_imagem":
+        tipo = manifesto["parametros"]["tipo"]
+        execucoes_exportadas.append({
+            "nome": nome, "tipo": tipo,
+            "manifesto_sha256": assinatura_json(manifesto), "itens_sha256": assinatura_json(itens),
+        })
+        if tipo in {"texto", "resposta_imagem"}:
+            folhas = FOLHAS_ANOTACAO if tipo == "texto" else ("consenso.csv",)
+            for folha in folhas:
+                registar(pasta_anotacoes / manifesto["execucao"] / folha)
+        if tipo == "resposta_imagem":
             nome_foto = manifesto["execucao"]
             if nome_foto in execucoes_foto:
                 raise ErroProjeto(f"A execução {nome_foto} foi indicada mais de uma vez.")
@@ -722,16 +787,22 @@ def resumir(nomes, destino, bootstrap):
                 {(i.get("imagem_sha256"), i.get("pergunta")) for i in itens},
             )
             if dados_imagem is None:
+                registar(FICHEIRO_SPLITS)
                 dados_imagem = referencias_respostas_imagem()
-            respostas_imagem.extend(tabela_respostas_imagem(manifesto, itens, PAPER / "fidelidade", dados_imagem))
+            respostas_imagem.extend(tabela_respostas_imagem(manifesto, itens, pasta_anotacoes, dados_imagem))
             continue
         for item in itens:
             resultados.extend(resultados_item(manifesto, item))
-        if manifesto["parametros"]["tipo"] == "texto":
-            texto.extend(tabela_texto(manifesto, itens, bootstrap, PAPER / "fidelidade"))
+        if tipo == "texto":
+            if any(i["rag"] and i["referencia"]["expected_action"] == "responder" for i in itens):
+                registar(FONTES)
+            texto.extend(tabela_texto(manifesto, itens, bootstrap, pasta_anotacoes))
         else:
             imagem.extend(tabela_imagem(manifesto, itens, bootstrap))
     acuracia_conjunto = tabela_acuracia_respostas_imagem(execucoes_foto, respostas_imagem) if len(execucoes_foto) > 1 else []
+    for caminho, digest in ficheiros.items():
+        if digest != (sha256(caminho) if caminho.is_file() else None):
+            raise ErroProjeto(f"{caminho.name} foi alterado durante o resumo. Repetir a exportação.")
     if resultados:
         csv_gravar(destino / "resultados.csv", COLUNAS_RESULTADOS, resultados)
     if imagem:
@@ -742,6 +813,13 @@ def resumir(nomes, destino, bootstrap):
         csv_gravar(destino / "tabelas/respostas_imagem.csv", COLUNAS_TABELA, respostas_imagem)
     if acuracia_conjunto:
         csv_gravar(destino / "tabelas/acuracia_respostas_imagem.csv", COLUNAS_TABELA, acuracia_conjunto)
+    gravar_json(destino / "exportacao.json", {
+        "bootstrap": bootstrap, "execucoes": execucoes_exportadas,
+        "ficheiros_sha256": {
+            (c.relative_to(RAIZ) if c.is_relative_to(RAIZ) else c).as_posix(): digest
+            for c, digest in ficheiros.items()
+        },
+    })
     print(f"Resultados em {destino}.")
 
 
