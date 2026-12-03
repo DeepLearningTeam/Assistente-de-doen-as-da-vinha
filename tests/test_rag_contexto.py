@@ -43,6 +43,18 @@ class ContextoTest(unittest.TestCase):
         pedido = json.loads(modelo.call_args.args[1][-1].content)
         self.assertEqual(len(pedido["turnos_anteriores"]), 2)
 
+    def test_seguimento_curto_pode_herdar_a_acao_depois_de_recusa(self):
+        pergunta = "E a esca?"
+        inicial = Ambito(tema="viticultura", seguimento=False, usa_imagem=False, consulta=pergunta)
+        contextual = inicial.model_copy(update={"seguimento": True, "consulta": "Como se trata a esca?"})
+        anterior = {"pergunta": "Como se trata o míldio?", "resposta": Resposta(
+            estado="recusa", texto="Não consegui produzir uma resposta.", motivo="citacoes_ausentes",
+        ).model_dump()}
+        with patch("src.rag.conversar", side_effect=[inicial, contextual]) as modelo:
+            resultado = decidir_ambito(self.config, pergunta, [anterior], False, None)
+        self.assertEqual(resultado.consulta, "Como se trata a esca?")
+        self.assertEqual(modelo.call_count, 2)
+
     def test_correcao_e_reconhecida_sem_pesquisa_ou_confirmacao_visual(self):
         ambito = Ambito(tema="viticultura", seguimento=True, usa_imagem=False, consulta="black rot", correcao="black rot")
         with patch("src.rag.decidir_ambito", return_value=ambito), patch("src.rag.recuperar") as pesquisa:
@@ -223,6 +235,24 @@ class ContextoTest(unittest.TestCase):
                 pesquisar.assert_not_called()
                 gerar.assert_not_called()
 
+    def test_pedido_curto_com_anexo_analisa_a_foto_antes_da_pesquisa(self):
+        imagem = Image.new("RGB", (20, 20))
+        carro = Visual(motor="CNN", estado="rejeitada", descricao="A imagem não foi reconhecida.")
+        folha = Visual(motor="CNN", estado="ok", classe="esca")
+        with patch("src.rag.conversar") as classificar, \
+                patch("src.rag.analisar_cnn", side_effect=[carro, folha]) as analisar, \
+                patch("src.rag.recuperar", return_value=[]) as pesquisa:
+            rejeitada = responder("Que doença é esta?", "llm_cnn_rag", imagem=imagem)
+            resposta = responder("E esta?", "llm_cnn_rag", imagem=imagem)
+        classificar.assert_not_called()
+        self.assertEqual(analisar.call_count, 2)
+        self.assertEqual(rejeitada.estado, "imagem_rejeitada")
+        pesquisa.assert_called_once()
+        self.assertIn("Esca", pesquisa.call_args.args[1])
+        self.assertEqual(resposta.motivo, "similaridade")
+        self.assertIn("Hipótese visual: Esca", resposta.texto)
+        self.assertEqual(resposta.fontes, [])
+
     def test_falta_de_fontes_continua_a_causar_recusa(self):
         ambito = Ambito(tema="viticultura", seguimento=True, usa_imagem=False, consulta="Como tratar black rot?")
         with patch("src.rag.decidir_ambito", return_value=ambito), patch("src.rag.recuperar", return_value=[]):
@@ -275,7 +305,7 @@ class ContextoTest(unittest.TestCase):
                 self.assertEqual(pesquisar.call_count, int(modo == "vlm_rag"))
                 self.assertEqual(resposta.estado, "recusa")
                 self.assertEqual(resposta.motivo, motivo)
-                self.assertTrue(resposta.texto.startswith("Não consigo confirmar a doença"))
+                self.assertTrue(resposta.texto.startswith("Hipótese visual: Esca."))
                 self.assertIn(mensagem, resposta.texto)
                 self.assertNotIn("pesquisa documental", resposta.texto)
                 self.assertEqual(resposta.fontes, [])

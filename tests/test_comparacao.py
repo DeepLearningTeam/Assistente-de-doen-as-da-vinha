@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from PIL import Image
+from pydantic import ValidationError
 
 from src import rag
 from src.config import carregar_config
@@ -24,6 +25,20 @@ PASSAGEM = {
 
 
 class ComparacaoGeracao(unittest.TestCase):
+    def test_esquema_limita_afirmacoes_texto_e_citacoes(self):
+        esquema = rag.GeracaoDocumental
+        parte = {"texto": "Uma afirmação.", "passagens": [1]}
+        casos = {
+            "afirmacoes": [parte] * 9,
+            "texto": [{**parte, "texto": "a" * 361}],
+            "citacoes": [{**parte, "passagens": [1] * 11}],
+        }
+        for campo, partes in casos.items():
+            with self.subTest(campo=campo), self.assertRaises(ValidationError):
+                esquema.model_validate({"resposta": partes})
+        self.assertEqual(esquema.model_validate({"resposta": []}).resposta, [])
+        self.assertEqual(esquema.model_validate({"resposta": [{**parte, "passagens": [0]}]}).resposta[0].passagens, [0])
+
     def test_mesmo_sistema_esquema_e_orcamento_no_cliente_do_modelo(self):
         # Exercita o percurso público e o adaptador Ollama, simulando só o serviço.
         for limite in (128, 637):
@@ -98,11 +113,12 @@ class ComparacaoGeracao(unittest.TestCase):
                 self.assertIs(modelo.call_args.args[2], rag.GeracaoDocumental)
                 self.assertEqual(modelo.call_args.kwargs["limite"], 731)
 
-    def test_fotografia_partilha_sistema_esquema_e_limite(self):
+    def test_fotografia_partilha_sistema_esquema_e_orcamento_configurado(self):
         imagem = Image.new("RGB", (8, 8), "green")
         sistemas, esquemas, fotografias = [], [], []
+        orcamentos = set()
         for modo in MODOS:
-            config = carregar_config(modo).model_copy(update={"max_resposta_tokens": 637})
+            config = carregar_config(modo)
             motor = "VLM" if config.gerador == "vlm" else "CNN"
             visual = Visual(motor=motor, estado="ok", classe="esca", confianca=0.8)
             with self.subTest(modo=modo), \
@@ -117,7 +133,9 @@ class ComparacaoGeracao(unittest.TestCase):
                 }))
                 resposta = rag.responder("Que sinais se observam?", modo, imagem=imagem, config=config)
             self.assertEqual(resposta.estado, "resposta")
-            self.assertEqual(cliente.call_args.args[-1], 637)
+            contexto, limite = cliente.call_args.args[3], cliente.call_args.args[-1]
+            self.assertEqual((contexto, limite), (config.contexto_tokens, config.max_resposta_tokens))
+            orcamentos.add((contexto, limite))
             mensagens = cliente.return_value.bind.return_value.invoke.call_args.args[0]
             sistemas.append(mensagens[0].content)
             esquemas.append(cliente.return_value.bind.call_args.kwargs["format"])
@@ -127,6 +145,7 @@ class ComparacaoGeracao(unittest.TestCase):
                 self.assertIsInstance(mensagens[-1].content, str)
         self.assertTrue(all(s == sistemas[0] for s in sistemas))
         self.assertTrue(all(e == esquemas[0] for e in esquemas))
+        self.assertEqual(len(orcamentos), 1)
         self.assertEqual(len(fotografias), 2)
         self.assertEqual(fotografias[0], fotografias[1])
 

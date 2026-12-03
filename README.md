@@ -158,7 +158,7 @@ Nos modos RAG, as citações junto de cada afirmação apontam para o URL da fon
 
 ### 4.1. Avaliar respostas de texto
 
-A comparação textual principal inclui `llm_cnn`, `llm_rag_sem_limiar` e `llm_cnn_rag`, com as mesmas perguntas, sem fotografia e com histórico vazio em cada item. As três condições usam o mesmo LLM, prompt de sistema, instruções gerais, esquema JSON e limite `max_resposta_tokens` de `configs/base.yaml` (atualmente 1000 tokens). O campo `resposta` é uma lista de afirmações, cada uma com `texto` e `passagens`. Sem RAG, as afirmações usam `passagens: [0]`. Uma lista `resposta` vazia indica recusa. As condições diferem na recuperação, nas citações e na recusa. A CNN não intervém. O CSV de referência fica no registo e não entra no prompt. Para um ensaio curto e para a execução de referência, utilizar nomes diferentes em `--execucao`.
+A comparação textual principal inclui `llm_cnn`, `llm_rag_sem_limiar` e `llm_cnn_rag`, com as mesmas perguntas, sem fotografia e com histórico vazio em cada item. As três condições usam o mesmo LLM, prompt de sistema, instruções gerais, esquema JSON e orçamento de `configs/base.yaml` (8192 tokens de contexto e até 1500 por tentativa de geração). O campo `resposta` é uma lista de afirmações, cada uma com `texto` e `passagens`. Sem RAG, as afirmações usam `passagens: [0]`. Uma lista `resposta` vazia indica recusa. As condições diferem na recuperação, nas citações e na recusa. A CNN não intervém. O CSV de referência fica no registo e não entra no prompt. Para um ensaio curto e para a execução de referência, utilizar nomes diferentes em `--execucao`.
 
 **Windows PowerShell**
 

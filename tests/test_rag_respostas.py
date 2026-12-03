@@ -37,8 +37,8 @@ class RespostasTest(unittest.TestCase):
         config = carregar_config("llm_cnn_rag")
         casos = (
             ([Parte("Primeira afirmação.", [1]), Parte("Segunda afirmação.", [0])], "citacoes_ausentes"),
-            ([Parte("Primeira afirmação. 30 por cento têm manchas.", [1])], "citacoes_ausentes"),
-            ([Parte("Primeira afirmação. **As manchas são negras.**", [1])], "citacoes_ausentes"),
+            ([Parte("Primeira afirmação. 30 por cento têm manchas.", [1])], "afirmacoes_agrupadas"),
+            ([Parte("Primeira afirmação. **As manchas são negras.**", [1])], "afirmacoes_agrupadas"),
             ([Parte("Primeira afirmação.", [1]), Parte("Segunda afirmação.", [2])], "citacoes_invalidas"),
             ([Parte("Exemplos de doenças:", [1])], "incompleta"),
         )
@@ -48,6 +48,12 @@ class RespostasTest(unittest.TestCase):
                 partes, motivo = gerar_partes(config, [], {1: PASSAGEM, 3: PASSAGEM}, None)
                 self.assertEqual(partes, [])
                 self.assertEqual(motivo, esperado)
+
+    def test_abreviatura_de_pagina_nao_divide_afirmacao(self):
+        config = carregar_config("llm_cnn_rag")
+        parte = Parte("A descrição consta da pág. 5 do manual.", [1])
+        with patch("src.rag.conversar", return_value=GeracaoDocumental(resposta=[parte])):
+            self.assertEqual(gerar_partes(config, [], {1: PASSAGEM}, None), ([parte], ""))
 
     def test_citacoes_locais_aceitam_indices_retidos_e_so_se_aplicam_com_rag(self):
         geracao = GeracaoDocumental(resposta=[Parte("Exemplo de ensaio.", [1, 3])])

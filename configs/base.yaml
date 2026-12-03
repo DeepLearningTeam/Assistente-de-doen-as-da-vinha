@@ -10,7 +10,7 @@ qdrant_colecao: videira_fitossanidade
 ollama_url: "http://127.0.0.1:11434"
 timeout_segundos: 240
 contexto_tokens: 8192
-max_resposta_tokens: 1000
+max_resposta_tokens: 1500
 temperatura: 0.0
 seed: 42
 historico_turnos: 6
