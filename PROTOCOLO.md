@@ -70,8 +70,8 @@ O registo identifica `verificar_documento`, a origem nos metadados e se a pesqui
 |---|---|
 | Fidelidade | Afirmações com suporte integral a dividir por todas as afirmações anotadas (`S`, `N`, `parcial`). A nota visual automática fica fora da anotação. |
 | Correção da resposta | Proporção de respostas anotadas marcadas como corretas e completas face à referência. Cada resposta conta uma vez. |
-| Recall de página@5 | Presença do documento e da página física de referência entre as cinco passagens antes do limiar. É uma aproximação; não mede o acerto na passagem exata. |
-| Recall de passagem-fonte@5 | Presença de uma passagem com evidência validada por humanos entre as cinco recuperadas antes do limiar, admitindo alternativas equivalentes validadas. Referências pendentes são excluídas; publica-se a cobertura. |
+| Recall de página@5 | Presença do documento e da página física de referência entre as cinco passagens antes do limiar. Inclui pesquisas com resultado registado, mesmo vazio ou seguido de erro de formato. A cobertura refere-se a todas as tentativas RAG com resposta esperada. |
+| Recall de passagem-fonte@5 | Presença de uma passagem com evidência validada por humanos entre as cinco recuperadas antes do limiar, admitindo alternativas equivalentes validadas. Exige pesquisa registada e referência validada. A cobertura refere-se a todas as tentativas RAG com resposta esperada. |
 | Recusa | Taxa nas perguntas sem suporte e, em separado, nas respondíveis. |
 | Consistência | Compara pares de repetições da mesma pergunta, modo e temperatura, excluindo `erro_formato`. A ação compara os estados. A classe compara a identificação anotada no texto em ambas (`classe_resposta`, excluindo `sem_classe` e `indeterminada`). As fontes comparam os conjuntos de documento e página apenas quando ambas as respostas RAG têm fontes. Publicam-se a cobertura da anotação de classe e a proporção de pares RAG elegíveis para a comparação de fontes. |
 | Visão | Macro-F1, recall por classe, acurácia, cobertura e ECE com dez intervalos entre previsões aceites que têm confiança. Uma abstenção conta como falha para a classe real. |

@@ -272,6 +272,58 @@ class PassagemFonte(unittest.TestCase):
         self.assertEqual(metricas.taxa(valores["recall_passagem@5"]), 0)
         self.assertEqual(metricas.taxa(valores["cobertura_recall_passagem@5"]), 1)
 
+    def test_erro_formato_na_geracao_preserva_acertos_de_recuperacao(self):
+        pergunta = self.pergunta["pergunta"]
+        ambito = rag.Ambito(tema="viticultura", seguimento=False, usa_imagem=False, consulta=pergunta)
+        passagem = {"doc": "D02", "pagina": 6, "texto": self.texto, "similaridade": 0.9,
+                    "titulo": "Ensaio", "data": "2020", "contexto": ""}
+        json_incompleto = '{"resposta": ['
+        dados = item(rag=True, referencia=self.pergunta, tipo="texto", split="validacao",
+                     modo="llm_cnn_rag", modelo="simulado", temperatura=0, seed=42)
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.object(rag, "recuperar", return_value=[passagem]) as pesquisar, \
+                patch("src.modelos.cliente_chat") as cliente:
+            cliente.return_value.bind.return_value.invoke.side_effect = [
+                SimpleNamespace(content=ambito.model_dump_json()),
+                SimpleNamespace(content=json_incompleto),
+                SimpleNamespace(content="{"),
+            ]
+            pasta = Path(tmp)
+            for chave in ("falha_geracao", "falha_ambito"):
+                avaliar.gravar_item(pasta, chave, dados,
+                                    lambda: rag.responder(pergunta, dados["modo"], registar=True).model_dump())
+            depois, antes = (apoio.ler_json(pasta / f"itens/{chave}.json")
+                             for chave in ("falha_geracao", "falha_ambito"))
+        pesquisar.assert_called_once()
+        self.assertEqual(depois["estado"], "erro_formato")
+        self.assertEqual(depois["etapa_erro"], "geracao")
+        self.assertEqual(depois["recuperadas"], [passagem])
+        self.assertEqual(depois["chamadas"][-1]["saida_modelo"], json_incompleto)
+        self.assertEqual(antes["etapa_erro"], "ambito")
+        self.assertNotIn("recuperadas", antes)
+        valores, _ = metricas.pontuacoes_texto({"Q1": [depois, antes]}, {}, 5, self.carregar([self.fonte()]))
+        for unidade in ("pagina", "passagem"):
+            self.assertEqual(metricas.taxa(valores[f"recall_{unidade}@5"]), 1)
+            self.assertEqual(metricas.taxa(valores[f"cobertura_recall_{unidade}@5"]), 1 / 2)
+
+    def test_recall_distingue_pesquisa_vazia_omitida_e_sem_registo(self):
+        dados = item(rag=True, referencia=self.pergunta, tipo="texto", split="validacao",
+                     modo="llm_cnn_rag", modelo="simulado", temperatura=0, seed=42, data="")
+        casos = [
+            ({**dados, "estado": "recusa", "motivo": "similaridade", "recuperadas": []}, "registada", 0),
+            ({**dados, "estado": "recusa", "motivo": "documento_ausente", "recuperadas": []}, "omitida", None),
+            ({**dados, "estado": "erro_formato"}, "desconhecida", None),
+        ]
+        manifesto = {"execucao": "ensaio", "parametros": {"commit": "simulado"}}
+        for registo, estado, acerto in casos:
+            linhas = {r["metrica"]: r["valor"] for r in metricas.resultados_item(manifesto, registo)}
+            self.assertEqual(linhas["estado_pesquisa"], estado)
+            self.assertEqual(linhas["hit_pagina@5"], acerto)
+        valores, _ = metricas.pontuacoes_texto({"Q1": [r for r, _, _ in casos]}, {}, 5, self.carregar([self.fonte()]))
+        for unidade in ("pagina", "passagem"):
+            self.assertEqual(metricas.taxa(valores[f"recall_{unidade}@5"]), 0)
+            self.assertEqual(metricas.taxa(valores[f"cobertura_recall_{unidade}@5"]), 1 / 3)
+
     def test_equivalentes_so_contam_quando_validadas(self):
         texto = "As feridas de poda recentes permitem a entrada do fungo."
         equivalente = self.fonte(doc_id="D03", pagina_pdf="9", texto_passagem=texto,

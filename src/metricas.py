@@ -203,9 +203,19 @@ def posicao_fonte(passagens, doc_id, paginas=None, tolerancia=0):
     return None, None
 
 
+def estado_pesquisa(item):
+    if (item.get("motivo") == "documento_ausente" or
+            item.get("estado") in {"fora_tema", "esclarecimento", "social", "correcao", "imagem_rejeitada"} or
+            item.get("etapa_erro") in {"ambito", "analise_visual"}):
+        return "omitida"
+    return "registada" if isinstance(item.get("recuperadas"), list) else "desconhecida"
+
+
 def atingiu_pagina(item):
+    if estado_pesquisa(item) != "registada":
+        return None
     ref = item["referencia"]
-    passagens = item.get("recuperadas", [])[:item["top_k"]]
+    passagens = item["recuperadas"][:item["top_k"]]
     return posicao_fonte(passagens, ref["doc_id"], {int(ref["pagina_pdf"])})[0] is not None
 
 
@@ -332,10 +342,13 @@ def pontuacoes_texto(grupos, anotacoes, k, fontes=None):
                     ))
         com_fonte = [i for i in itens if i["rag"] and i["referencia"]["expected_action"] == "responder"]
         if com_fonte:
-            por_metrica[f"recall_pagina@{k}"].append((sum(map(atingiu_pagina, com_fonte)), len(com_fonte)))
+            pesquisadas = [i for i in com_fonte if estado_pesquisa(i) == "registada"]
+            por_metrica[f"cobertura_recall_pagina@{k}"].append((len(pesquisadas), len(com_fonte)))
+            if pesquisadas:
+                por_metrica[f"recall_pagina@{k}"].append((sum(map(atingiu_pagina, pesquisadas)), len(pesquisadas)))
             if fontes is None:
                 fontes = carregar_fontes()
-            passagens = [posicao_passagem(i.get("recuperadas", [])[:k], i["referencia"], fontes) for i in com_fonte]
+            passagens = [posicao_passagem(i["recuperadas"][:k], i["referencia"], fontes) for i in pesquisadas]
             avaliaveis = [rank for valida, rank in passagens if valida]
             por_metrica[f"cobertura_recall_passagem@{k}"].append((len(avaliaveis), len(com_fonte)))
             if avaliaveis:
@@ -419,9 +432,10 @@ def tabela_texto(manifesto, itens, bootstrap, pasta_anotacoes):
             tabela.append(linha_tabela(base, metrica, taxa(amostra), len(amostra), "pergunta",
                                        intervalo(amostra, taxa, bootstrap)))
         if any(i["rag"] and i["referencia"]["expected_action"] == "responder" for i in condicao):
-            metrica = f"recall_passagem@{condicao[0]['top_k']}"
-            if metrica not in metricas:
-                tabela.append(linha_tabela(base, metrica, None, 0, "pergunta"))
+            for unidade in ("pagina", "passagem"):
+                metrica = f"recall_{unidade}@{condicao[0]['top_k']}"
+                if metrica not in metricas:
+                    tabela.append(linha_tabela(base, metrica, None, 0, "pergunta"))
         a, b = [
             {r["id_afirmacao"]: r["suportada"] for r in dados
              if r["condicao"] == modo and float(r["temperatura"]) == temp and r["suportada"] in VALIDAS}
@@ -546,8 +560,11 @@ def resultados_item(manifesto, item):
     valores = {"estado": item["estado"], "latencia_s": item["latencia_s"], "motivo": item.get("motivo", "")}
     if texto:
         valores["recusou"] = int(item["estado"] == "recusa")
-        if item["rag"] and ref["expected_action"] == "responder":
-            valores[f"hit_pagina@{item['top_k']}"] = int(atingiu_pagina(item))
+        if item["rag"]:
+            valores["estado_pesquisa"] = estado_pesquisa(item)
+            if ref["expected_action"] == "responder":
+                acerto = atingiu_pagina(item)
+                valores[f"hit_pagina@{item['top_k']}"] = int(acerto) if acerto is not None else None
     else:
         valores["classe_prevista"] = previsao(item)
         valores["acertou"] = int(previsao(item) == item["classe_ref"])

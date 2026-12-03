@@ -88,7 +88,7 @@ def gravar_item(pasta, chave, dados, calcular):
     try:
         resultado = calcular()
     except ErroFormato as erro:
-        resultado = {"estado": "erro_formato", "erro": str(erro)}
+        resultado = {"estado": "erro_formato", "erro": str(erro), **erro.dados}
     except ErroProjeto as erro:
         gravar_json(pasta / "erros" / f"{chave}.json", {**dados, "erro": str(erro), "data": agora()})
         raise ErroProjeto(f"{chave}: {erro} As respostas já guardadas podem ser retomadas.") from erro

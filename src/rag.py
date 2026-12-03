@@ -12,7 +12,7 @@ from .config import carregar_config
 from .corpus import ler_corpus, selecionadas
 from .imagem import CLASSES, Visual, analisar_cnn
 from .indice import recuperar
-from .modelos import conversar
+from .modelos import ErroFormato, conversar
 from .vlm import analisar_vlm, mensagem_com_foto
 
 RECUSA = "Não encontro no corpus uma fonte que sustente uma resposta a esta pergunta."
@@ -500,55 +500,60 @@ def responder(pergunta, modo, historico=(), imagem=None, *, config=None, regista
         if fonte_ausente:
             return resultado("recusa", "O documento pedido não consta das fontes selecionadas.", motivo="documento_ausente")
         return resultado("recusa", RECUSA, motivo="similaridade")
-    contexto_resposta = contexto if ambito.seguimento or correcao else []
-    mensagens = mensagens_resposta(config, pergunta, contexto_resposta, observacao, imagem, candidatos,
-                                   pedido_contextual)
-    partes_geradas, motivo = gerar_partes(config, mensagens, candidatos, chamadas)
-    tentou_completar = not partes_geradas and motivo in {
-        "incompleta", "citacoes_ausentes", "citacoes_invalidas", "afirmacoes_agrupadas",
-    }
-    if tentou_completar:
-        instrucao = (
-            "Responde de novo em JSON. Começa pelo facto que responde mais diretamente ao pedido. "
-            "Usa uma frase curta em cada item, sem introduções nem repetições. "
-            "Em 'passagens', indica apenas os números que sustentam a frase."
-        )
-        if candidatos:
-            ids = ", ".join(map(str, candidatos))
-            instrucao += f" Números disponíveis: {ids}. Se só houver suporte para um facto útil, devolve apenas esse item."
-        # A correção acrescenta contexto e mantém o sistema comum em todos os modos.
-        mensagens = [*mensagens, HumanMessage(content=instrucao)]
-        partes_geradas, motivo = gerar_partes(config, mensagens, candidatos, chamadas,
-                                            etapa="completar_resposta")
-    if not partes_geradas:
-        if motivo in {"incompleta", "afirmacoes_agrupadas"}:
-            mensagem = "Não consegui concluir uma resposta útil a esta pergunta. Reformular a pergunta."
-        elif config.rag and motivo in {"citacoes_ausentes", "citacoes_invalidas"}:
-            mensagem = "Não consegui produzir uma resposta devidamente sustentada pelas fontes consultadas."
-        elif motivo == "formato":
-            mensagem = "Não consegui produzir uma resposta válida a esta pergunta."
-        else:
-            mensagem = RECUSA if config.rag else "Não tenho informação suficiente para responder com segurança."
-        return resultado("recusa", mensagem, motivo=motivo)
-    if tentou_completar and not config.rag and not verificar_adequacao(config, pergunta, partes_geradas, chamadas):
-        return resultado("recusa", "Não consegui formular uma resposta suficientemente fiável a esta pergunta neste modo.",
-                         motivo="resposta_inadequada")
-    # A validação automática reduz erros óbvios; a fidelidade mede-se por revisão humana.
-    if config.rag and config.recusa_reforcada and not confirmar_suporte(
-        config, pergunta, consulta, partes_geradas, candidatos, chamadas,
-    ):
-        # Uma segunda tentativa retira o detalhe que ficou sem suporte.
-        instrucao = (
-            "\nA primeira formulação não passou a verificação. Usa uma frase curta "
-            "com o facto central explicitamente apoiado. Se faltar esse facto, recusa."
-        )
-        revisao = [*mensagens, HumanMessage(content=instrucao)]
-        partes_geradas, _ = gerar_partes(config, revisao, candidatos, chamadas,
-                                       etapa="revisao")
-        if not partes_geradas or not confirmar_suporte(
+    try:
+        contexto_resposta = contexto if ambito.seguimento or correcao else []
+        mensagens = mensagens_resposta(config, pergunta, contexto_resposta, observacao, imagem, candidatos,
+                                       pedido_contextual)
+        partes_geradas, motivo = gerar_partes(config, mensagens, candidatos, chamadas)
+        tentou_completar = not partes_geradas and motivo in {
+            "incompleta", "citacoes_ausentes", "citacoes_invalidas", "afirmacoes_agrupadas",
+        }
+        if tentou_completar:
+            instrucao = (
+                "Responde de novo em JSON. Começa pelo facto que responde mais diretamente ao pedido. "
+                "Usa uma frase curta em cada item, sem introduções nem repetições. "
+                "Em 'passagens', indica apenas os números que sustentam a frase."
+            )
+            if candidatos:
+                ids = ", ".join(map(str, candidatos))
+                instrucao += f" Números disponíveis: {ids}. Se só houver suporte para um facto útil, devolve apenas esse item."
+            # A correção acrescenta contexto e mantém o sistema comum em todos os modos.
+            mensagens = [*mensagens, HumanMessage(content=instrucao)]
+            partes_geradas, motivo = gerar_partes(config, mensagens, candidatos, chamadas,
+                                                etapa="completar_resposta")
+        if not partes_geradas:
+            if motivo in {"incompleta", "afirmacoes_agrupadas"}:
+                mensagem = "Não consegui concluir uma resposta útil a esta pergunta. Reformular a pergunta."
+            elif config.rag and motivo in {"citacoes_ausentes", "citacoes_invalidas"}:
+                mensagem = "Não consegui produzir uma resposta devidamente sustentada pelas fontes consultadas."
+            elif motivo == "formato":
+                mensagem = "Não consegui produzir uma resposta válida a esta pergunta."
+            else:
+                mensagem = RECUSA if config.rag else "Não tenho informação suficiente para responder com segurança."
+            return resultado("recusa", mensagem, motivo=motivo)
+        if tentou_completar and not config.rag and not verificar_adequacao(config, pergunta, partes_geradas, chamadas):
+            return resultado("recusa", "Não consegui formular uma resposta suficientemente fiável a esta pergunta neste modo.",
+                             motivo="resposta_inadequada")
+        # A validação automática reduz erros óbvios; a fidelidade mede-se por revisão humana.
+        if config.rag and config.recusa_reforcada and not confirmar_suporte(
             config, pergunta, consulta, partes_geradas, candidatos, chamadas,
         ):
-            return resultado("recusa", RECUSA, motivo="evidencia_insuficiente")
+            # Uma segunda tentativa retira o detalhe que ficou sem suporte.
+            instrucao = (
+                "\nA primeira formulação não passou a verificação. Usa uma frase curta "
+                "com o facto central explicitamente apoiado. Se faltar esse facto, recusa."
+            )
+            revisao = [*mensagens, HumanMessage(content=instrucao)]
+            partes_geradas, _ = gerar_partes(config, revisao, candidatos, chamadas,
+                                           etapa="revisao")
+            if not partes_geradas or not confirmar_suporte(
+                config, pergunta, consulta, partes_geradas, candidatos, chamadas,
+            ):
+                return resultado("recusa", RECUSA, motivo="evidencia_insuficiente")
+    except ErroFormato as erro:
+        if registar and config.rag:
+            erro.dados.update(consulta=consulta, recuperadas=recuperadas)
+        raise
 
     fontes = {}
     partes = []

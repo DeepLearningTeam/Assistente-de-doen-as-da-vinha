@@ -12,6 +12,10 @@ from .apoio import ErroProjeto
 class ErroFormato(ErroProjeto):
     """O modelo respondeu, mas o programa não conseguiu interpretar a saída."""
 
+    def __init__(self, mensagem, *, etapa=None, chamadas=None):
+        super().__init__(mensagem)
+        self.dados = {"etapa_erro": etapa, "chamadas": chamadas or []}
+
 
 def erro_ollama(erro, modelo, url):
     if isinstance(erro, ResponseError):
@@ -64,7 +68,10 @@ def conversar(config, mensagens, esquema, *, limite=None, deterministico=False, 
     try:
         return esquema.model_validate_json(resposta)
     except (ValidationError, TypeError) as erro:
-        raise ErroFormato("O modelo devolveu uma resposta incompleta. Tentar reformular a pergunta.") from erro
+        raise ErroFormato(
+            "O modelo devolveu uma resposta incompleta. Tentar reformular a pergunta.",
+            etapa=etapa, chamadas=registo,
+        ) from erro
 
 
 def digest_modelo(config, modelo):
