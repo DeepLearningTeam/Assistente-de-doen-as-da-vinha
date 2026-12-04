@@ -106,17 +106,11 @@ def processar_corpus(entradas: list[dict], prefixar_titulo: bool = False, config
     for entrada in entradas:
         doc_id = entrada["doc_id"]
         caminho = obter_pdf(entrada)
-        if caminho is None:
-            continue
 
-        repetidas = set()
         try:
             paginas_md = pymupdf4llm.to_markdown(
                 str(caminho), page_chunks=True, write_images=False, **opcoes_ocr
             )
-            repetidas = detetar_linhas_repetidas(paginas_md)
-            print(f"{doc_id}: {len(repetidas)} linhas repetidas detetadas, "
-                f"ex.: {sorted(repetidas)[:3]}")
         except Exception as e:
             if ocr == "por":
                 raise ErroProjeto(f"Falhou o OCR português de {doc_id}; não foi aplicado fallback silencioso.") from None
@@ -135,6 +129,8 @@ def processar_corpus(entradas: list[dict], prefixar_titulo: bool = False, config
                 continue
 
         repetidas = detetar_linhas_repetidas(paginas_md)
+        print(f"{doc_id}: {len(repetidas)} linhas repetidas detetadas, "
+              f"ex.: {sorted(repetidas)[:3]}")
 
         # Verificação da numeração de páginas contra o corpus
         if entrada["paginas"].strip().isdigit() and len(paginas_md) != int(entrada["paginas"]):

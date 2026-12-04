@@ -3,7 +3,7 @@
 .env.*
 !.env.example
 data/qdrant_local/
-src/pdfs_cache/
+data/qdrant_por/
 __pycache__/
 *.py[cod]
 .DS_Store
@@ -16,7 +16,6 @@ data/docs/*
 !data/docs/.gitkeep
 data/chats/
 data/verificacoes/
-data/indice.npz
 runs/
 modelo_keras_cnn/*
 !modelo_keras_cnn/README.md

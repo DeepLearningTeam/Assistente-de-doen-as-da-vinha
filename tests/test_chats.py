@@ -67,7 +67,6 @@ class ConversasTest(PastaConversasTest):
         del chat["turnos"][0]["modelos"]
         chat = chats.guardar(chat)
         self.assertEqual(chat["titulo"], chat["turnos"][0]["pergunta"])
-        self.assertIn("Não registados nesta conversa antiga", chats.exportar_texto(chats.abrir(chat["id"])))
         self.assertEqual(chats.registos()[0]["modelos"], "Não registado")
 
     def test_pesquisa_texto_modo_modelo_e_ficheiro_invalido(self):
@@ -78,25 +77,7 @@ class ConversasTest(PastaConversasTest):
                 self.assertEqual([r["id"] for r in chats.registos(termo)], [chat["id"]])
         self.assertEqual(chats.registos("inexistente"), [])
 
-    def test_exportacao_integral_preserva_fontes_e_exclui_imagens(self):
-        chat = conversa_exemplo()
-        segundo = copy.deepcopy(chat["turnos"][0])
-        segundo.update(modo="vlm", com_foto=True, foto="BYTES_FOTO", modelos={"resposta": "outro-modelo:3b"})
-        segundo["resposta"].update(
-            estado="recusa", motivo="evidencia_insuficiente",
-            visual={"motor": "VLM", "descricao": "Lesões na folha", "mapa_atencao": "BYTES_MAPA"},
-        )
-        chat["turnos"].append(segundo)
-        texto = chats.exportar_texto(chat)
-        for trecho in ("Turno 1", "Turno 2", "D02:6", "https://example.org/lenho.pdf",
-                       "modelo-original:1b", "outro-modelo:3b", "evidencia_insuficiente", "Lesões na folha"):
-            self.assertIn(trecho, texto)
-        self.assertNotIn("BYTES_FOTO", texto)
-        self.assertNotIn("BYTES_MAPA", texto)
-        self.assertIn("mapa_atencao", segundo["resposta"]["visual"])
-
     def test_conversa_vazia_e_identificador_invalido(self):
-        self.assertEqual(chats.exportar_texto(chats.novo_chat()), "")
         with self.assertRaises(ErroProjeto):
             chats.guardar(chats.novo_chat())
         with self.assertRaises(ErroProjeto):

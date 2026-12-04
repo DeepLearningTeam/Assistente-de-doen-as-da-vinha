@@ -1,4 +1,4 @@
-"""Importação dos PDF, verificação de versões e extração por página."""
+"""Catálogo, importação e verificação dos PDF do corpus."""
 import argparse
 import csv
 import hashlib
@@ -9,8 +9,6 @@ from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
 import httpx
-import pymupdf
-from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 from .apoio import ErroProjeto, RAIZ, agora, escrever_atomico, gravar_json, ler_json, sha256
 
@@ -129,65 +127,6 @@ def escolher_ocr(opcao):
     if opcao == "por":
         raise ErroProjeto("Instalar o Tesseract com o idioma português (por) ou utilizar --ocr off.")
     return None
-
-
-def limpar(texto):
-    texto = texto.replace("\u00ad", "").replace("\x00", "")
-    texto = re.sub(r"(\w)-\n(?=[a-zà-ÿ])", r"\1", texto)
-    return "\n".join(" ".join(linha.split()) for linha in texto.splitlines()).strip()
-
-
-def letras(texto):
-    return sum(carater.isalpha() for carater in texto)
-
-
-def extrair_passagens(config, ocr):
-    fontes = selecionadas(ler_corpus())
-    verificar(fontes)
-    splitter = RecursiveCharacterTextSplitter(
-        chunk_size=config.chunk_carateres, chunk_overlap=config.sobreposicao,
-    )
-    passagens, relatorio = [], []
-    for doc, fonte in fontes.items():
-        antes = len(passagens)
-        paginas_sem_texto = []
-        paginas_ocr = []
-        carateres = 0
-        with pymupdf.open(PASTA_PDF / f"{doc}.pdf") as pdf:
-            if len(pdf) != int(fonte["paginas"]):
-                raise ErroProjeto(f"{doc}: o número de páginas do PDF difere do corpus.csv.")
-            for numero, pagina in enumerate(pdf, 1):
-                texto = limpar(pagina.get_text(sort=True))
-                if ocr and letras(texto) < 60:
-                    imagem = pagina.get_pixmap(dpi=200)
-                    proc = subprocess.run(
-                        [ocr, "stdin", "stdout", "-l", "por"],
-                        input=imagem.tobytes("png"), capture_output=True, timeout=90, check=True,
-                    )
-                    lido = limpar(proc.stdout.decode("utf-8"))
-                    if letras(lido) > letras(texto):
-                        texto = lido
-                        paginas_ocr.append(numero)
-                if letras(texto) < 35:
-                    paginas_sem_texto.append(numero)
-                    continue
-                carateres += len(texto)
-                for ordem, trecho in enumerate(splitter.split_text(texto), 1):
-                    passagens.append({
-                        "id": f"{doc}:{numero}:{ordem}", "doc": doc, "pagina": numero,
-                        "data": fonte["data"], "titulo": fonte["titulo"],
-                        "entidade": fonte["entidade"], "url": fonte["url"],
-                        "texto": trecho,
-                    })
-            resumo = {
-                "doc": doc, "sha256": fonte["sha256"], "paginas": len(pdf),
-                "carateres": carateres, "passagens": len(passagens) - antes,
-                "paginas_ocr": paginas_ocr, "paginas_sem_texto": paginas_sem_texto,
-            }
-        relatorio.append(resumo)
-        print(f"{doc}: {resumo['paginas']} páginas, {resumo['passagens']} passagens "
-              f"({len(paginas_ocr)} páginas com OCR, {len(paginas_sem_texto)} sem texto).", flush=True)
-    return passagens, relatorio
 
 
 def main():

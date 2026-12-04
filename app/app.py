@@ -202,7 +202,7 @@ def criar_app():
             <header class="vinha-header">
               <div class="marca"><span class="marca-grafismo" aria-hidden="true"></span>
                 <div><h1>Assistente da Vinha</h1>
-                <p>Analisa uma folha de videira ou faz uma pergunta sobre a vinha.</p></div>
+                <p>Análise de folhas de videira e apoio em viticultura.</p></div>
               </div>
               <span class="local"><span aria-hidden="true"></span> Execução local</span>
             </header>
@@ -217,7 +217,7 @@ def criar_app():
                         show_label=False, height=350, container=False, elem_id="conversa",
                         buttons=["copy", "copy_all"], feedback_options=[], allow_tags=False,
                         placeholder=(
-                            '<div class="chat-vazio"><strong>Como te posso ajudar com a vinha?</strong>'
+                            '<div class="chat-vazio"><strong>O que gostaria de saber sobre a vinha?</strong>'
                             '<p>Introduzir uma pergunta ou enviar uma fotografia para iniciar.</p></div>'
                         ),
                     )

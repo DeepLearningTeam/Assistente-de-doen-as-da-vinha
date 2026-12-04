@@ -7,7 +7,7 @@ from contextlib import closing
 from unittest.mock import patch
 
 from . import indice
-from .apoio import RAIZ, ErroProjeto, gravar_json, nova_verificacao
+from .apoio import ErroProjeto, gravar_json, nova_verificacao
 from .config import carregar_config
 from .rag import responder
 
@@ -43,8 +43,8 @@ def verificar_rag(destino):
     print(f"Suportada, D02 p. 6: {resultado.texto}")
     sem_suporte = responder(SEM_SUPORTE, "llm_cnn_rag", historico=(), config=config, registar=True)
     gravar_json(destino / "sem_suporte.json", sem_suporte.model_dump())
-    if sem_suporte.estado != "recusa":
-        raise ErroProjeto("O modelo não recusou a pergunta sem suporte; consultar sem_suporte.json.")
+    if sem_suporte.estado != "recusa" or sem_suporte.motivo not in {"similaridade", "evidencia_insuficiente"}:
+        raise ErroProjeto("O ensaio não confirmou uma recusa por falta de evidência. Consultar sem_suporte.json.")
     print(f"Sem suporte: {sem_suporte.estado} ({sem_suporte.motivo}) — {sem_suporte.texto}")
 
 
@@ -58,8 +58,7 @@ def verificar_indice_local(destino):
     amostra = [c for c in chunks if c["pagina"] == 6]
     if not amostra:
         raise ErroProjeto("A extração de D02 não produziu passagens na página 6.")
-    (RAIZ / "runs").mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=RAIZ / "runs") as tmp:
+    with tempfile.TemporaryDirectory() as tmp:
         with closing(QdrantClient(path=tmp)) as client:
             construir_base_qdrant(amostra, client, config)
             resultados = indice.pesquisar_query_qdrant(PERGUNTA, client, config=config)
