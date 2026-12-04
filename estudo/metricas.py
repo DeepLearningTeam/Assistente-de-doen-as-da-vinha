@@ -141,7 +141,12 @@ def filtrar_anotacoes(linhas, itens, tipo, nome):
             if assinatura != assinatura_json([nome, item, numero]):
                 continue
         else:
-            # Nas folhas antigas, verificar o texto e as fontes que foram exportados.
+            if tipo == "resposta_imagem" and (
+                not item.get("imagem_sha256") or linha.get("imagem_sha256") != item["imagem_sha256"]
+                or not item.get("pergunta") or linha.get("pergunta") != item["pergunta"]
+            ):
+                continue
+            # Nas folhas antigas, verificar também o texto e as fontes exportados.
             afirmacao = " ".join((linha.get("afirmacao") or "").split())
             texto = " ".join(parte["texto"].split())
             excerto = identificador != base and afirmacao and afirmacao in texto
@@ -338,6 +343,16 @@ def kappa(a, b):
     return (observado - esperado) / (1 - esperado) if esperado < 1 else None
 
 
+def linha_kappa(base, folhas):
+    a, b = [{r["id_afirmacao"]: r["suportada"] for r in linhas if r["suportada"] in VALIDAS}
+            for linhas in folhas]
+    ids = sorted(a.keys() & b.keys())
+    if not ids:
+        return None
+    return linha_tabela(base, "kappa_cohen", kappa([a[i] for i in ids], [b[i] for i in ids]),
+                        len(ids), "afirmacao")
+
+
 def decisoes_correcao(por_resposta):
     """Recolhe uma decisão de correção por resposta anotada."""
     decisoes = []
@@ -487,15 +502,12 @@ def tabela_texto(manifesto, itens, bootstrap, pasta_anotacoes):
                 metrica = f"recall_{unidade}@{condicao[0]['top_k']}"
                 if metrica not in metricas:
                     tabela.append(linha_tabela(base, metrica, None, 0, "pergunta"))
-        a, b = [
-            {r["id_afirmacao"]: r["suportada"] for r in dados
-             if r["condicao"] == modo and float(r["temperatura"]) == temp and r["suportada"] in VALIDAS}
+        concordancia = linha_kappa(base, [
+            [r for r in dados if r["condicao"] == modo and float(r["temperatura"]) == temp]
             for dados in pares_de_anotadores
-        ]
-        ids = sorted(a.keys() & b.keys())
-        if ids:
-            tabela.append(linha_tabela(base, "kappa_cohen", kappa([a[i] for i in ids], [b[i] for i in ids]),
-                                       len(ids), "afirmacao"))
+        ])
+        if concordancia:
+            tabela.append(concordancia)
     for temp in manifesto["parametros"]["temperaturas"]:
         rag = fidelidades.get(("llm_cnn_rag", temp), {})
         baseline = fidelidades.get(("llm_cnn", temp), {})
@@ -720,16 +732,21 @@ def referencias_respostas_imagem():
 
 def tabela_respostas_imagem(manifesto, itens, pasta_anotacoes, dados_imagem=None):
     """Qualidade anotada e identificação na resposta, separadas da classificação visual."""
-    consenso = csv_ler(pasta_anotacoes / manifesto["execucao"] / "consenso.csv")
+    nome = manifesto["execucao"]
+    pasta = pasta_anotacoes / nome
+    consenso = csv_ler(pasta / "consenso.csv")
+    itens_respondidos = [i for i in itens if i["estado"] == "resposta"]
+    pares_de_anotadores = [filtrar_anotacoes(csv_ler(pasta / folha), itens_respondidos, "resposta_imagem", nome)
+                            for folha in FOLHAS_ANOTACAO[:2]]
     referencias, splits = referencias_respostas_imagem() if dados_imagem is None else dados_imagem
-    anotacoes = filtrar_anotacoes(consenso, itens, "resposta_imagem", manifesto["execucao"])
+    anotacoes = filtrar_anotacoes(consenso, itens, "resposta_imagem", nome)
     pedidos = pedidos_identificacao(itens, agrupar(anotacoes, lambda r: r["chave_resposta"]))
     resumo = manifesto["parametros"].get("imagem_sha256", itens[0].get("imagem_sha256") if itens else None)
     split = splits.get(resumo, SPLIT_DESCONHECIDO)
     tabela = []
     for modo, grupo in agrupar(itens, lambda i: i["modo"]).items():
         base = {
-            "execucao": manifesto["execucao"], "split": split, "condicao": modo,
+            "execucao": nome, "split": split, "condicao": modo,
             "modelo": manifesto["parametros"]["configuracoes"][modo]["vlm_modelo" if modo.startswith("vlm") else "llm_modelo"],
         }
         tabela.append(linha_tabela(base, "latencia_media_s", mean(i["latencia_s"] for i in grupo),
@@ -752,6 +769,11 @@ def tabela_respostas_imagem(manifesto, itens, pasta_anotacoes, dados_imagem=None
         tabela.extend(linhas_cobertura_anotacao(base, "fidelidade", [(len(suportes), total)], "afirmacao"))
         tabela.extend(linhas_cobertura_anotacao(base, "correcao_humana",
                                                [(len(corretas), len(chaves_respondidas))], "resposta"))
+        concordancia = linha_kappa(base, [
+            [r for r in dados if r["chave_resposta"] in chaves_respondidas] for dados in pares_de_anotadores
+        ])
+        if concordancia:
+            tabela.append(concordancia)
         for metrica, (valor, n) in pontuacoes_doenca_resposta(grupo, anotacoes, referencias, pedidos).items():
             tabela.append(linha_tabela(base, metrica, valor, n, "resposta"))
     return tabela
@@ -810,8 +832,7 @@ def resumir(nomes, destino, bootstrap):
             "manifesto_sha256": assinatura_json(manifesto), "itens_sha256": assinatura_json(itens),
         })
         if tipo in {"texto", "resposta_imagem"}:
-            folhas = FOLHAS_ANOTACAO if tipo == "texto" else ("consenso.csv",)
-            for folha in folhas:
+            for folha in FOLHAS_ANOTACAO:
                 registar(pasta_anotacoes / manifesto["execucao"] / folha)
         if tipo == "resposta_imagem":
             nome_foto = manifesto["execucao"]

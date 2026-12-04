@@ -467,6 +467,18 @@ class PassagemFonte(unittest.TestCase):
 
 
 class DoencaNaResposta(unittest.TestCase):
+    def test_anotacao_antiga_exige_hash_da_fotografia_e_pergunta(self):
+        pergunta = "Que doença é esta?"
+        resposta = item(imagem_sha256="foto", pergunta=pergunta, partes=[{"texto": "A hipótese é esca."}])
+        linha = {"id_afirmacao": "r1:1", "chave_resposta": "r1", "afirmacao": "A hipótese é esca.",
+                 "imagem_sha256": "foto", "pergunta": pergunta}
+        self.assertEqual(metricas.filtrar_anotacoes([linha], [resposta], "resposta_imagem", "ensaio"), [linha])
+        for campo, valor in (("imagem_sha256", ""), ("imagem_sha256", "outra-foto"),
+                             ("pergunta", ""), ("pergunta", "Quando podar?")):
+            with self.subTest(campo=campo, valor=valor):
+                antiga = {**linha, campo: valor}
+                self.assertEqual(metricas.filtrar_anotacoes([antiga], [resposta], "resposta_imagem", "ensaio"), [])
+
     def test_nota_visual_atual_e_legada_nao_entram_na_anotacao_nem_no_resumo(self):
         notas = (
             {"texto": "Nota automática.", "origem": "nota_visual"},
@@ -590,7 +602,8 @@ class DoencaNaResposta(unittest.TestCase):
                  estado="recusa", texto="Evidência insuficiente."),
         ]
         linhas = [{"id_afirmacao": "llm_cnn:1", "chave_resposta": "llm_cnn", "pedido_identificacao": "S",
-                   "afirmacao": "A hipótese é esca.", "classe_resposta": "esca"}]
+                   "afirmacao": "A hipótese é esca.", "classe_resposta": "esca",
+                   "imagem_sha256": "foto", "pergunta": "Que doença é esta?"}]
         dados_imagem = ({"foto": "esca"}, {"foto": "validacao"})
         with tempfile.TemporaryDirectory() as tmp:
             pasta = Path(tmp)
@@ -602,7 +615,8 @@ class DoencaNaResposta(unittest.TestCase):
             self.assertEqual(valores, {"llm_cnn": (1, 1), "vlm": (0, 1)})
 
             linhas.append({"id_afirmacao": "vlm:1", "chave_resposta": "vlm", "pedido_identificacao": "N",
-                           "afirmacao": "Evidência insuficiente."})
+                           "afirmacao": "Evidência insuficiente.",
+                           "imagem_sha256": "foto", "pergunta": "Que doença é esta?"})
             metricas.csv_gravar(consenso, metricas.COLUNAS_ANOTACAO, linhas)
             with self.assertRaisesRegex(ErroProjeto, "mesmo par fotografia/pergunta"):
                 metricas.tabela_respostas_imagem(manifesto, itens, pasta, dados_imagem)
@@ -616,7 +630,8 @@ class DoencaNaResposta(unittest.TestCase):
             i["partes"] = [{"texto": "A hipótese é esca.", "fontes": [], "trechos": []}]
         linhas = [{"id_afirmacao": f"{i['chave']}:1", "chave_resposta": i["chave"],
                    "pedido_identificacao": "S", "classe_resposta": "esca",
-                   "suportada": "S", "resposta_correta": "N", "afirmacao": "A hipótese é esca."} for i in itens]
+                   "suportada": "S", "resposta_correta": "N", "afirmacao": "A hipótese é esca.",
+                   "origem_sha256": metricas.assinatura_json(["ensaio", i, 1])} for i in itens]
         linhas.append({**linhas[0], "imagem_sha256": "outra-foto", "suportada": "N", "classe_resposta": "black_rot"})
         with tempfile.TemporaryDirectory() as tmp, patch.object(metricas, "ler_json", return_value={"imagens": [
             {"sha256": "hash-conhecido", "classe": "esca"}, {"sha256": None, "classe": "esca"},
@@ -647,9 +662,12 @@ class DoencaNaResposta(unittest.TestCase):
         manifesto = {"execucao": "ensaio", "parametros": {
             "tipo": "resposta_imagem", "configuracoes": {m: carregar_config(m).model_dump() for m in modos},
         }}
-        itens = [item(m, modo=m, imagem_sha256=referencia["sha256"], partes=[{"texto": "Ensaio."}]) for m in modos]
+        pergunta = "Que doença é esta?"
+        itens = [item(m, modo=m, imagem_sha256=referencia["sha256"], pergunta=pergunta,
+                      partes=[{"texto": "Ensaio."}]) for m in modos]
         linhas = [{"id_afirmacao": f"{m}:1", "chave_resposta": m, "pedido_identificacao": "S",
-                   "classe_resposta": referencia["classe"], "afirmacao": "Ensaio."} for m in modos]
+                   "classe_resposta": referencia["classe"], "afirmacao": "Ensaio.",
+                   "imagem_sha256": referencia["sha256"], "pergunta": pergunta} for m in modos]
         with tempfile.TemporaryDirectory() as tmp:
             raiz = Path(tmp)
             metricas.csv_gravar(raiz / "anotacoes/ensaio/consenso.csv", metricas.COLUNAS_ANOTACAO, linhas)
@@ -660,6 +678,47 @@ class DoencaNaResposta(unittest.TestCase):
         acuracias = [r for r in tabela if r["metrica"] == "acuracia_doenca_resposta"]
         self.assertEqual({r["condicao"] for r in acuracias}, set(modos))
         self.assertTrue(all(float(r["valor"]) == 1 and r["n_unidades"] == "1" for r in acuracias))
+
+    def test_exporta_kappa_das_afirmacoes_com_fotografia_e_hashes_das_tres_folhas(self):
+        manifesto = {"execucao": "ensaio", "parametros": {
+            "tipo": "resposta_imagem", "configuracoes": {"vlm": {"vlm_modelo": "simulado"}},
+        }}
+        pergunta = "Que doença é esta?"
+        itens = [
+            item(modo="vlm", referencia=None, imagem_sha256="foto", pergunta=pergunta, partes=[
+                {"texto": "Nota automática.", "origem": "nota_visual", "fontes": [], "trechos": []},
+                *[{"texto": frase, "fontes": [], "trechos": []} for frase in ("Sinais de esca.", "Frase 2.", "Frase 3.")],
+            ]),
+            item("recusa", modo="vlm", referencia=None, imagem_sha256="foto", pergunta=pergunta, estado="recusa"),
+        ]
+        with tempfile.TemporaryDirectory() as tmp, patch.object(metricas, "carregar", return_value=(manifesto, itens)), \
+                patch.object(metricas, "referencias_respostas_imagem", return_value=({}, {})):
+            raiz = Path(tmp)
+            pasta_anotacoes = raiz / "anotacoes"
+            metricas.preparar_anotacao("ensaio", pasta_anotacoes)
+            pasta = pasta_anotacoes / "ensaio"
+            for folha, suportes in zip(metricas.FOLHAS_ANOTACAO[:2], ("SSN", "SNN")):
+                linhas = metricas.csv_ler(pasta / folha)
+                for linha, suporte in zip(linhas, suportes + "S"):
+                    linha["suportada"] = suporte
+                linhas.extend((
+                    {**linhas[0], "id_afirmacao": "r1:1", "suportada": "S",
+                     "origem_sha256": metricas.assinatura_json(["ensaio", itens[0], 1])},
+                    {**linhas[0], "id_afirmacao": "r1:2-a", "origem_sha256": "",
+                     "imagem_sha256": "outra-foto", "suportada": "S"},
+                ))
+                metricas.csv_gravar(pasta / folha, metricas.COLUNAS_ANOTACAO, linhas)
+            destino = raiz / "resultados"
+            with patch.object(metricas, "PASTA_ANOTACOES", pasta_anotacoes):
+                metricas.resumir(["ensaio"], destino, 10)
+            tabela = metricas.csv_ler(destino / "tabelas/respostas_imagem.csv")
+            concordancia, = [r for r in tabela if r["metrica"] == "kappa_cohen"]
+            self.assertAlmostEqual(float(concordancia["valor"]), 0.4)
+            self.assertEqual(concordancia["n_unidades"], "3")
+            self.assertNotIn("fidelidade", {r["metrica"] for r in tabela})
+            hashes = apoio.ler_json(destino / "exportacao.json")["ficheiros_sha256"]
+            for folha in metricas.FOLHAS_ANOTACAO:
+                self.assertEqual(hashes[(pasta / folha).as_posix()], sha256(pasta / folha))
 
     def test_resumo_conjunto_agrega_contagens_e_mantem_splits_separados(self):
         modos = ("llm_cnn", "llm_cnn_rag", "vlm", "vlm_rag")
@@ -683,7 +742,8 @@ class DoencaNaResposta(unittest.TestCase):
                               partes=[{"texto": "Ensaio."}]) for modo in modos]
                 execucoes[nome] = (manifesto, itens)
                 linhas = [{"id_afirmacao": f"{modo}:1", "chave_resposta": modo, "pedido_identificacao": "S",
-                           "classe_resposta": classe, "afirmacao": "Ensaio."} for modo in modos]
+                           "classe_resposta": classe, "afirmacao": "Ensaio.",
+                           "imagem_sha256": resumo, "pergunta": pergunta} for modo in modos]
                 metricas.csv_gravar(raiz / f"anotacoes/{nome}/consenso.csv", metricas.COLUNAS_ANOTACAO, linhas)
             with patch.object(metricas, "PASTA_ANOTACOES", raiz / "anotacoes"), \
                     patch.object(metricas, "carregar", side_effect=execucoes.__getitem__), \
@@ -698,6 +758,8 @@ class DoencaNaResposta(unittest.TestCase):
             self.assertEqual(exportacao["execucoes"][0]["itens_sha256"], metricas.assinatura_json(execucoes["ensaio0"][1]))
             consenso = raiz / "anotacoes/ensaio0/consenso.csv"
             self.assertEqual(exportacao["ficheiros_sha256"][consenso.as_posix()], sha256(consenso))
+            for folha in metricas.FOLHAS_ANOTACAO[:2]:
+                self.assertIsNone(exportacao["ficheiros_sha256"][(consenso.parent / folha).as_posix()])
         self.assertEqual({r["execucao"] for r in por_execucao}, set(execucoes))
         valores = {(r["split"], r["condicao"], r["metrica"]): (r["valor"], r["n_unidades"]) for r in conjunto}
         self.assertEqual({r["split"] for r in conjunto}, {"validacao", "teste"})
