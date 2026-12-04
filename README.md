@@ -20,6 +20,7 @@ DL_P2_TP2-G2/
 │   ├── docs/                 Pasta local dos PDF
 │   └── chats/                Conversas guardadas localmente
 ├── modelo_keras_cnn/          Pesos da CNN e instruções de instalação
+├── ficheiros_setup/          Pasta local dos ficheiros recebidos
 ├── estudo/                   Avaliação, anotações e materiais do relatório
 ├── tests/                    Testes da aplicação e do estudo
 └── requirements.txt
@@ -29,21 +30,34 @@ DL_P2_TP2-G2/
 
 A configuração habitual utiliza a coleção Qdrant partilhada e não exige PDF locais nem reconstrução do índice. A preparação documental opcional está na secção 6.
 
-### 3.1. Preparar o ambiente
+### 3.1. Preparar os ficheiros e o ambiente
 
 Clonar o repositório ou descompactar o projeto e abrir um terminal na pasta raiz. Instalar o [Python 3.14](https://www.python.org/downloads/) e o [Ollama](https://ollama.com/download).
 
-Os ficheiros `.env` e `resnet50_seed1.keras` estão no **grupo do WhatsApp** e não acompanham o clone. Utilizar o conteúdo do `.env` para preencher a configuração descrita na secção 3.2.
+Colocar em `ficheiros_setup/`, na raiz do projeto, os ficheiros necessários disponíveis no **grupo do WhatsApp**. A pasta acompanha o clone e os ficheiros recebidos ficam fora do Git.
 
-Colocar o modelo de cinco classes `resnet50_seed1.keras` em `modelo_keras_cnn/`, dentro da pasta clonada do projeto. O caminho final deve ser `Assistente-de-doen-as-da-vinha\modelo_keras_cnn\resnet50_seed1.keras`. O modelo é ignorado pelo Git e tem de ser copiado para cada instalação local.
+| Ficheiro | Utilização |
+|---|---|
+| `.env` | Ligar a aplicação à coleção Qdrant partilhada. |
+| `resnet50_seed1.keras.zip` ou `resnet50_seed1.keras` | Analisar fotografias nos modos com CNN. |
+| `fieldvitis.zip` | Fotografias de folhas de videira para a [avaliação de imagens](#34-ficheiros-para-o-estudo). |
+| `outro.zip` | Imagens da classe `Outro` para preparar os dados de avaliação. |
+| `docs_do_corpus.zip` | [Importação opcional dos PDF](#61-importar-os-pdf). |
 
-Se o ficheiro partilhado aparecer como `resnet50_seed1.keras.zip`, **renomear para `resnet50_seed1.keras`, removendo apenas o `.zip` final**. Não descompactar: o ficheiro já é um modelo Keras completo. Após a renomeação, colocar em `modelo_keras_cnn/`. Se já tiver o nome `resnet50_seed1.keras`, copiar diretamente. `configs/cnn.yaml` centraliza o caminho, a seed de treino e a ordem das classes.
+A cópia do modelo de cinco classes recebe o nome `modelo_keras_cnn/resnet50_seed1.keras`, mesmo quando a origem tem a extensão adicional `.zip`. **O modelo já está no formato Keras. Copiar o ficheiro inteiro, sem o descompactar.**
 
 **Windows PowerShell**
 
 ```powershell
 py -3.14 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+
+# Modelo da CNN
+$modeloCnn = '.\ficheiros_setup\resnet50_seed1.keras'
+if (-not (Test-Path -LiteralPath $modeloCnn -PathType Leaf)) {
+    $modeloCnn += '.zip'
+}
+Copy-Item -LiteralPath $modeloCnn -Destination '.\modelo_keras_cnn\resnet50_seed1.keras' -ErrorAction Stop
 ```
 
 Se o launcher `py -3.14` não reconhecer o Python instalado, verificar `python --version`. Se indicar Python 3.14, o ambiente pode ser criado com `python -m venv .venv`.
@@ -67,6 +81,13 @@ O âmbito `Process` limita o bypass à sessão atual. A alteração termina quan
 python3.14 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
+
+# Modelo da CNN
+modelo_cnn=./ficheiros_setup/resnet50_seed1.keras
+if [ ! -f "$modelo_cnn" ]; then
+    modelo_cnn="${modelo_cnn}.zip"
+fi
+cp "$modelo_cnn" ./modelo_keras_cnn/resnet50_seed1.keras
 ```
 
 Com o Ollama aberto, descarregar os modelos. Se o serviço estiver parado, executar `ollama serve` noutro terminal e mantê-lo aberto.
@@ -85,28 +106,70 @@ A coleção do grupo chama-se **`videira_fitossanidade`** e está num **servidor
 
 **Passo 1 — Criar o ficheiro de configuração**
 
-Se ainda não existir um `.env`, copiar o exemplo na raiz do projeto e abrir o ficheiro local:
+Se ainda não existir um `.env` na raiz, copiar o exemplo. Se a coleção partilhada já estiver configurada, avançar para o passo 3.
+
+**Windows PowerShell**
 
 ```powershell
-Copy-Item .env.example .env
-notepad .env
+if (-not (Test-Path -LiteralPath '.\.env')) {
+    Copy-Item -LiteralPath '.\.env.example' -Destination '.\.env'
+}
 ```
 
-Se já existir um `.env` preenchido, abrir diretamente com `notepad .env`, preservando os valores existentes. O `.env.example` só contém valores fictícios: clonar ou descompactar o repositório não concede automaticamente acesso ao Qdrant do grupo.
+**macOS ou Linux**
+
+```bash
+if [ ! -e .env ]; then
+    cp .env.example .env
+fi
+```
 
 **Passo 2 — Preencher os dados fornecidos pelo grupo**
 
-No `.env`, inserir o conteúdo partilhado no **grupo do WhatsApp** e guardar o ficheiro. O exemplo seguinte mostra apenas as variáveis de acesso ao Qdrant, com valores fictícios:
+Com o ficheiro recebido em `ficheiros_setup/.env`, copiar para o `.env` da raiz apenas `QDRANT_URL`, `QDRANT_API_KEY` e `QDRANT_COLECAO`, quando fornecida.
 
-```dotenv
-QDRANT_URL=https://exemplo.invalid:6333
-QDRANT_API_KEY=chave_ficticia
-QDRANT_COLECAO=videira_fitossanidade
+**Windows PowerShell**
+
+```powershell
+$origemQdrant = @(Get-Content -LiteralPath '.\ficheiros_setup\.env' -Encoding UTF8 -ErrorAction Stop)
+$configLocal = @(Get-Content -LiteralPath '.\.env' -Encoding UTF8 -ErrorAction Stop)
+foreach ($chaveQdrant in 'QDRANT_URL', 'QDRANT_API_KEY', 'QDRANT_COLECAO') {
+    $padraoQdrant = "^\s*(?:export\s+)?$chaveQdrant\s*="
+    $linhaQdrant = $origemQdrant -cmatch $padraoQdrant | Select-Object -Last 1
+    if ($linhaQdrant) {
+        $configLocal = @($configLocal -cnotmatch $padraoQdrant) + $linhaQdrant
+    } elseif ($chaveQdrant -ne 'QDRANT_COLECAO') {
+        throw "Falta $chaveQdrant em ficheiros_setup/.env."
+    }
+}
+[System.IO.File]::WriteAllLines((Resolve-Path -LiteralPath '.\.env').Path, [string[]]$configLocal)
 ```
 
-`QDRANT_URL` é o endereço do servidor, `QDRANT_API_KEY` permite o acesso e `QDRANT_COLECAO` escolhe a coleção dentro desse servidor. Para usar a coleção partilhada, manter `QDRANT_LOCAL_PATH` comentado ou ausente, pois um caminho local preenchido tem prioridade sobre o servidor remoto.
+**macOS ou Linux**
 
-Manter o `.env` apenas no computador local. É ignorado pelo Git; partilha-se o `.env.example` com valores fictícios. A aplicação carrega o `.env` da raiz do projeto. Variáveis já definidas na sessão PowerShell têm prioridade sobre esse ficheiro. Reiniciar a aplicação após alterar a configuração.
+```bash
+config_local=$(awk '
+    function chave(linha) {
+        sub(/^[[:space:]]*(export[[:space:]]+)?/, "", linha)
+        sub(/[[:space:]]*=.*/, "", linha)
+        return linha
+    }
+    FILENAME == ARGV[1] {
+        if ($0 ~ /=/ && chave($0) ~ /^(QDRANT_URL|QDRANT_API_KEY|QDRANT_COLECAO)$/)
+            recebidas[chave($0)] = $0
+        next
+    }
+    !(chave($0) in recebidas)
+    END {
+        if (!("QDRANT_URL" in recebidas) || !("QDRANT_API_KEY" in recebidas)) exit 1
+        for (nome in recebidas) print recebidas[nome]
+    }
+' ./ficheiros_setup/.env ./.env) && printf '%s\n' "$config_local" > ./.env
+```
+
+A aplicação lê o `.env` da raiz. Para usar o servidor partilhado, deixar `QDRANT_LOCAL_PATH` ausente ou comentado. As variáveis da sessão têm prioridade sobre o ficheiro. Após alterar a configuração, reiniciar a aplicação.
+
+O `.env` contém credenciais e fica fora do Git. O `.env.example` contém valores fictícios.
 
 **Passo 3 — Confirmar o acesso e experimentar uma pesquisa**
 
@@ -165,6 +228,30 @@ Os testes da aplicação e do estudo, bem como os ensaios com serviços reais, p
 
 `--sem-rag` usa o Qwen3 real e proíbe qualquer acesso ao Qdrant. `--rag` verifica a recuperação de D02 p. 6, a citação final e a recusa de uma pergunta fictícia sem suporte. `--indice-local` exige os PDF importados e testa uma amostra de D02 numa coleção temporária local. Cada execução cria uma pasta datada em `data/verificacoes/`, com JSON e hashes do código, configuração e protocolo. Estes são ensaios de funcionamento, não resultados científicos.
 
+### 3.4. Ficheiros para o estudo
+
+Para preparar as imagens de avaliação, colocar `fieldvitis.zip` (folhas de videira) e `outro.zip` (classe `Outro`) em `ficheiros_setup/`. Ambos estão disponíveis no grupo do WhatsApp. Executar os comandos de extração e verificação a partir da raiz do projeto.
+
+**Windows PowerShell**
+
+```powershell
+Expand-Archive -LiteralPath ".\ficheiros_setup\fieldvitis.zip" -DestinationPath ".\estudo\dados\imagens"
+Expand-Archive -LiteralPath ".\ficheiros_setup\outro.zip" -DestinationPath ".\estudo\dados\imagens"
+.\.venv\Scripts\python.exe -m estudo.preparar_cnn
+```
+
+**macOS ou Linux**
+
+```bash
+unzip ./ficheiros_setup/fieldvitis.zip -d ./estudo/dados/imagens
+unzip ./ficheiros_setup/outro.zip -d ./estudo/dados/imagens
+python -m estudo.preparar_cnn
+```
+
+Os detalhes da preparação estão no [README do estudo](estudo/README.md#preparar-o-fieldvitis-e-avaliar-imagens).
+
+O ficheiro `docs_do_corpus.zip` é opcional. Para consultar os PDF locais ou construir um índice local, utilizar o [comando de importação](#61-importar-os-pdf).
+
 ## 4. Avaliação e análise dos resultados
 
 Os comandos para executar os ensaios, anotar as respostas e analisar os resultados estão no [README do estudo](estudo/README.md). A metodologia está descrita no [protocolo](PROTOCOLO.md).
@@ -184,18 +271,18 @@ Estas operações permitem importar os PDF e construir um índice local. Para ut
 
 ### 6.1. Importar os PDF
 
-Colocar `docs do corpus.zip` na raiz do projeto, ao lado de `README.md` e `requirements.txt`. Manter o ficheiro em formato ZIP. O comando de importação extrai os PDF para `data/docs/` e identifica-os pelo SHA-256. Se o ZIP estiver noutro local, indicar o caminho completo entre aspas.
+Colocar `docs_do_corpus.zip` em `ficheiros_setup/`. O importador lê diretamente o ZIP, extrai os PDF para `data/docs/` e identifica-os pelo SHA-256. Se o ZIP estiver noutro local, indicar o caminho entre aspas.
 
 **Windows PowerShell**
 
 ```powershell
-.\.venv\Scripts\python.exe -m src.corpus importar ".\docs do corpus.zip"
+.\.venv\Scripts\python.exe -m src.corpus importar ".\ficheiros_setup\docs_do_corpus.zip"
 ```
 
 **macOS ou Linux**
 
 ```bash
-python -m src.corpus importar "./docs do corpus.zip"
+python -m src.corpus importar "./ficheiros_setup/docs_do_corpus.zip"
 ```
 
 Para tentar obter os PDF pelos URLs registados, utilizar `.\.venv\Scripts\python.exe -m src.corpus descarregar` no PowerShell ou `python -m src.corpus descarregar` em macOS ou Linux.

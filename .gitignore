@@ -2,6 +2,8 @@
 .env
 .env.*
 !.env.example
+/ficheiros_setup/*
+!/ficheiros_setup/.gitkeep
 data/qdrant_local/
 data/qdrant_por/
 __pycache__/

@@ -38,21 +38,21 @@ A condição intermédia `llm_rag_sem_limiar`, incluída também por predefiniç
 
 ### Preparar o FieldVitis e avaliar imagens
 
-O FieldVitis e as imagens `Outro` não acompanham o clone. Para preparar os dados completos, colocar `fieldvitis.zip` e `outro.zip` na raiz e extrair para `estudo/dados/imagens/`. O segundo arquivo contém as 160 imagens adicionais; a aplicação pode usar os pesos sem estes dados, mas a preparação completa exige ambos os conjuntos. Executar os comandos a partir da raiz:
+Colocar `fieldvitis.zip` e `outro.zip`, disponíveis no grupo do WhatsApp, em `ficheiros_setup/`. A preparação dos dados de avaliação exige ambos os ficheiros. O segundo contém as 160 imagens adicionais. Executar os comandos a partir da raiz do projeto.
 
 **Windows PowerShell**
 
 ```powershell
-Expand-Archive -LiteralPath ".\fieldvitis.zip" -DestinationPath ".\estudo\dados\imagens"
-Expand-Archive -LiteralPath ".\outro.zip" -DestinationPath ".\estudo\dados\imagens"
+Expand-Archive -LiteralPath ".\ficheiros_setup\fieldvitis.zip" -DestinationPath ".\estudo\dados\imagens"
+Expand-Archive -LiteralPath ".\ficheiros_setup\outro.zip" -DestinationPath ".\estudo\dados\imagens"
 .\.venv\Scripts\python.exe -m estudo.preparar_cnn
 ```
 
 **macOS ou Linux**
 
 ```bash
-unzip ./fieldvitis.zip -d ./estudo/dados/imagens
-unzip ./outro.zip -d ./estudo/dados/imagens
+unzip ./ficheiros_setup/fieldvitis.zip -d ./estudo/dados/imagens
+unzip ./ficheiros_setup/outro.zip -d ./estudo/dados/imagens
 python -m estudo.preparar_cnn
 ```
 
