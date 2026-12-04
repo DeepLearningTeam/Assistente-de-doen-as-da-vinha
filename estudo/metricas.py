@@ -107,6 +107,12 @@ def assinatura_json(dados):
     return hashlib.sha256(json.dumps(dados, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
 
 
+def id_afirmacao_base(chave, identificador):
+    # Uma divisão manual pode acrescentar um sufixo ao ID exportado.
+    base = re.match(rf"{re.escape(chave)}:\d+", identificador)
+    return base.group() if base else None
+
+
 def filtrar_anotacoes(linhas, itens, tipo, nome):
     originais = {f"{item['chave']}:{numero}": (item, numero, parte) for item in itens
                  for numero, parte in partes_anotaveis(item, tipo)}
@@ -114,9 +120,8 @@ def filtrar_anotacoes(linhas, itens, tipo, nome):
     for linha in linhas:
         identificador = linha.get("id_afirmacao") or ""
         chave = linha.get("chave_resposta") or ""
-        # Uma divisão manual pode acrescentar um sufixo ao ID exportado.
-        base = re.match(rf"{re.escape(chave)}:\d+", identificador)
-        original = originais.get(base.group()) if base else None
+        base = id_afirmacao_base(chave, identificador)
+        original = originais.get(base)
         if original is None:
             continue
         item, numero, parte = original
@@ -139,7 +144,7 @@ def filtrar_anotacoes(linhas, itens, tipo, nome):
             # Nas folhas antigas, verificar o texto e as fontes que foram exportados.
             afirmacao = " ".join((linha.get("afirmacao") or "").split())
             texto = " ".join(parte["texto"].split())
-            excerto = identificador != base.group() and afirmacao and afirmacao in texto
+            excerto = identificador != base and afirmacao and afirmacao in texto
             if afirmacao != texto and not excerto:
                 continue
             if any((linha.get(campo) or "") != " | ".join(parte.get(campo_parte, []))
@@ -344,6 +349,23 @@ def decisoes_correcao(por_resposta):
     return decisoes
 
 
+def total_afirmacoes(itens, anotacoes, tipo):
+    # Contar as linhas de uma divisão manual ou a afirmação original se faltar a linha.
+    por_origem = Counter(id_afirmacao_base(r["chave_resposta"], r.get("id_afirmacao") or "")
+                         for r in anotacoes)
+    return sum(max(1, por_origem[f"{item['chave']}:{numero}"])
+               for item in itens for numero, _ in partes_anotaveis(item, tipo))
+
+
+def linhas_cobertura_anotacao(base, metrica, amostra, unidade):
+    anotadas = sum(n for n, _ in amostra)
+    total = sum(n for _, n in amostra)
+    return [
+        linha_tabela(base, f"cobertura_{metrica}", anotadas / total if total else None, total, unidade),
+        linha_tabela(base, f"n_anotadas_{metrica}", anotadas, total, unidade),
+    ]
+
+
 def pontuacoes_texto(grupos, anotacoes, k, fontes=None):
     por_metrica = defaultdict(list)
     fidelidade = {}
@@ -399,7 +421,8 @@ def pontuacoes_texto(grupos, anotacoes, k, fontes=None):
             por_metrica["consistencia_fontes"].append((
                 sum(fontes_por_resposta[a] == fontes_por_resposta[b] for a, b in pares_fontes), len(pares_fontes),
             ))
-        chaves_respondidas = {i["chave"] for i in itens if i["estado"] == "resposta"}
+        respostas = [i for i in itens if i["estado"] == "resposta"]
+        chaves_respondidas = {i["chave"] for i in respostas}
         rotulos = [r for r in anotacoes.get(identificador, []) if r["chave_resposta"] in chaves_respondidas]
         por_resposta = agrupar(rotulos, lambda r: r["chave_resposta"])
         classes = {}
@@ -428,6 +451,8 @@ def pontuacoes_texto(grupos, anotacoes, k, fontes=None):
         corretas = decisoes_correcao(por_resposta)
         if corretas:
             por_metrica["correcao_humana"].append((corretas.count("S"), len(corretas)))
+        por_metrica["cobertura_fidelidade"].append((len(suportes), total_afirmacoes(respostas, rotulos, "texto")))
+        por_metrica["cobertura_correcao_humana"].append((len(corretas), len(chaves_respondidas)))
     return por_metrica, fidelidade
 
 
@@ -451,6 +476,9 @@ def tabela_texto(manifesto, itens, bootstrap, pasta_anotacoes):
         perguntas = agrupar(condicao, lambda i: i["referencia"]["id"])
         metricas, fidelidade = pontuacoes_texto(perguntas, anotacoes, condicao[0]["top_k"])
         fidelidades[(modo, temp)] = fidelidade
+        for metrica, unidade in (("fidelidade", "afirmacao"), ("correcao_humana", "resposta")):
+            amostra = metricas.pop(f"cobertura_{metrica}")
+            tabela.extend(linhas_cobertura_anotacao(base, metrica, amostra, unidade))
         for metrica, amostra in metricas.items():
             tabela.append(linha_tabela(base, metrica, taxa(amostra), len(amostra), "pergunta",
                                        intervalo(amostra, taxa, bootstrap)))
@@ -708,7 +736,8 @@ def tabela_respostas_imagem(manifesto, itens, pasta_anotacoes, dados_imagem=None
                                    len(grupo), "resposta"))
         tabela.append(linha_tabela(base, "proporcao_recusas", sum(i["estado"] == "recusa" for i in grupo) / len(grupo),
                                    len(grupo), "resposta"))
-        chaves_respondidas = {i["chave"] for i in grupo if i["estado"] == "resposta"}
+        respostas = [i for i in grupo if i["estado"] == "resposta"]
+        chaves_respondidas = {i["chave"] for i in respostas}
         respondidas = [r for r in anotacoes if r["chave_resposta"] in chaves_respondidas]
         suportes = [r["suportada"] for r in respondidas if r["suportada"] in VALIDAS]
         if suportes:
@@ -719,6 +748,10 @@ def tabela_respostas_imagem(manifesto, itens, pasta_anotacoes, dados_imagem=None
         if corretas:
             tabela.append(linha_tabela(base, "correcao_humana", corretas.count("S") / len(corretas),
                                        len(corretas), "resposta"))
+        total = total_afirmacoes(respostas, respondidas, "resposta_imagem")
+        tabela.extend(linhas_cobertura_anotacao(base, "fidelidade", [(len(suportes), total)], "afirmacao"))
+        tabela.extend(linhas_cobertura_anotacao(base, "correcao_humana",
+                                               [(len(corretas), len(chaves_respondidas))], "resposta"))
         for metrica, (valor, n) in pontuacoes_doenca_resposta(grupo, anotacoes, referencias, pedidos).items():
             tabela.append(linha_tabela(base, metrica, valor, n, "resposta"))
     return tabela

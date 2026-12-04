@@ -19,7 +19,7 @@ from src.vlm import analisar_vlm
 
 from . import FICHEIRO_SPLITS, PASTA_DADOS, PASTA_EXECUCOES, PASTA_IMAGENS
 from .config import EXPERIENCIAS, MODOS, carregar_config
-from .preparar_cnn import validar_manifesto
+from .preparar_cnn import validar_checkpoint, validar_manifesto
 
 PERGUNTAS = PASTA_DADOS / "perguntas/perguntas.csv"
 RUNS = PASTA_EXECUCOES
@@ -171,16 +171,16 @@ def avaliar_imagem(args):
         modelos["vlm"] = digest_modelo(config, config.modelo)
     if "cnn" in args.modelos:
         cfg_cnn = config_cnn()
+        modelos["cnn"] = {}
         for seed in seeds:
             if seed != cfg_cnn.seed_treino:
                 raise ErroProjeto("A seed das divisões deve coincidir com a seed de treino do checkpoint CNN.")
             caminho = checkpoint_cnn(args.cnn_checkpoint or cfg_cnn.checkpoint, seed)
-            if not caminho.is_file():
-                raise ErroProjeto(f"Falta o checkpoint da CNN para a seed {seed}: {caminho}.")
+            digest = validar_checkpoint(caminho)
+            if digest != manifesto.get("proveniencia", {}).get("checkpoint_sha256"):
+                raise ErroProjeto("O checkpoint da CNN não corresponde ao registo no manifesto.")
             checkpoints[seed] = caminho
-            if sha256(caminho) != manifesto.get("proveniencia", {}).get("checkpoint_sha256"):
-                raise ErroProjeto("O checkpoint não corresponde ao modelo recebido e registado no manifesto.")
-        modelos["cnn"] = {str(s): sha256(c) for s, c in checkpoints.items()}
+            modelos["cnn"][str(seed)] = digest
     pasta = preparar_execucao(args.execucao, {
         "tipo": "imagem", "split": args.split, "seeds": seeds, "seeds_treino": seeds,
         "seeds_amostragem": None, "modelos_digest": modelos,
@@ -245,10 +245,7 @@ def avaliar_respostas_imagem(args):
     imagem = ler_imagem(args.foto)
     configs = {m: carregar_config(m) for m in args.condicoes}
     cnn = config_cnn() if any(c.gerador == "llm" for c in configs.values()) else None
-    if cnn:
-        checkpoint = checkpoint_cnn(cnn.checkpoint, cnn.seed_treino)
-        if not checkpoint.is_file():
-            raise ErroProjeto(f"Falta o checkpoint da CNN: {checkpoint}. Consultar modelo_keras_cnn/README.md.")
+    digest_cnn = validar_checkpoint(RAIZ / cnn.checkpoint) if cnn else None
     indice = None
     for config in configs.values():
         if config.rag and indice is None:
@@ -264,7 +261,7 @@ def avaliar_respostas_imagem(args):
         "configuracoes": {m: c.model_dump() for m, c in configs.items()},
         "modelos_digest": {m: digest_modelo(c, c.modelo) for m, c in configs.items()},
         "config_cnn": cnn.model_dump(mode="json") if cnn else None,
-        "checkpoint_cnn_sha256": sha256(checkpoint) if cnn else None,
+        "checkpoint_cnn_sha256": digest_cnn,
         "indice_qdrant": indice, "itens_previstos": len(configs),
     })
     for modo, config in configs.items():

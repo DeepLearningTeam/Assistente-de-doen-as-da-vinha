@@ -306,16 +306,14 @@ def criar_app():
         def enviar_turno(chat, texto, caminho_foto, modo_escolhido, reutilizar):
             yield {estado_ui: aviso_html("A preparar a resposta no Ollama…")}
             try:
-                imagem_original = ler_imagem(caminho_foto) if caminho_foto else None
-                nova_foto = imagem_original is not None
-                imagem_b64 = codificar_imagem(imagem_original) if nova_foto else None
-                if not imagem_b64 and reutilizar:
+                imagem = ler_imagem(caminho_foto) if caminho_foto else None
+                nova_foto = imagem is not None
+                imagem_b64 = codificar_imagem(imagem) if nova_foto else None
+                # Só a reutilização parte da cópia JPEG guardada no histórico.
+                if not nova_foto and reutilizar:
                     imagem_b64 = chats.ultima_foto(chat)
-                imagem = descodificar_imagem(imagem_b64) if imagem_b64 else None
+                    imagem = descodificar_imagem(imagem_b64) if imagem_b64 else None
                 config = carregar_config(modo_escolhido)
-                # CNN recebe os píxeis originais; VLM mantém o JPEG existente.
-                if config.gerador == "llm" and nova_foto:
-                    imagem = imagem_original
                 modelos = modelos_modo(modo_escolhido, config)
                 resposta = responder(texto, modo_escolhido, chat["turnos"], imagem, config=config, nova_foto=nova_foto)
                 dados = resposta.model_dump(exclude={"chamadas", "recuperadas", "consulta"})

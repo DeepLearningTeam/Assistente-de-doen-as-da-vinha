@@ -63,6 +63,36 @@ class RespostasTest(unittest.TestCase):
             self.assertEqual(gerar_partes(carregar_config("llm_cnn"), [], {}, None),
                              ([Parte("Exemplo de ensaio.", [])], ""))
 
+    def test_texto_longo_dentro_do_esquema_e_aceite(self):
+        textos = [f"Exemplo {i} " + ("teste " * 56).strip() + "." for i in range(8)]
+        geracao = GeracaoDocumental(resposta=[Parte(texto, [0]) for texto in textos])
+        with patch("src.rag.conversar", return_value=geracao):
+            partes, motivo = gerar_partes(carregar_config("llm_cnn"), [], {}, None)
+        self.assertEqual(motivo, "")
+        self.assertEqual([p.texto for p in partes], textos)
+
+    def test_repeticoes_literais_reunem_citacoes_na_primeira_ocorrencia(self):
+        primeira = "O documento descreve a esca."
+        segunda = "O manual aborda a esca."
+        passagens = [PASSAGEM, {**PASSAGEM, "id": "D02:2:1", "doc": "D02", "pagina": 2}]
+        for modo in ("llm_cnn_rag", "vlm"):
+            com_rag = modo == "llm_cnn_rag"
+            geracao = GeracaoDocumental(resposta=[
+                Parte(primeira, [1] if com_rag else [0]),
+                Parte(segunda, [1] if com_rag else [0]),
+                Parte(primeira, [2, 1] if com_rag else [0]),
+            ])
+            with self.subTest(modo=modo), patch("src.rag.decidir_ambito", return_value=AMBITO), \
+                    patch("src.rag.recuperar", return_value=passagens), \
+                    patch("src.rag.conversar", return_value=geracao), \
+                    patch("src.rag.confirmar_suporte", return_value=True):
+                resposta = responder(AMBITO.consulta, modo)
+                self.assertEqual(resposta.texto, f"{primeira}\n\n{segunda}")
+                self.assertEqual([p["trechos"] for p in resposta.partes],
+                                 [["D01:1:1", "D02:2:1"], ["D01:1:1"]] if com_rag else [[], []])
+                self.assertEqual([p["fontes"] for p in resposta.partes],
+                                 [["D01:1", "D02:2"], ["D01:1"]] if com_rag else [[], []])
+
     def test_resposta_incompleta_e_reparada_uma_vez(self):
         with patch("src.rag.decidir_ambito", return_value=AMBITO), patch("src.rag.gerar_partes", side_effect=[
             ([], "incompleta"), ([Parte("Exemplos completos de ensaio.", [])], ""),

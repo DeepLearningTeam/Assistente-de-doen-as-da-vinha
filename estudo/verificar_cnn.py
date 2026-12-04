@@ -5,7 +5,7 @@ from importlib.metadata import version
 
 import numpy as np
 
-from src.apoio import ErroProjeto, RAIZ, agora, gravar_json, ler_json, nova_verificacao, sha256
+from src.apoio import ErroProjeto, RAIZ, agora, gravar_json, ler_json, nova_verificacao
 from src.cnn_resnet import LIMIAR_CONFIANCA, _carregar_modelo, carregar_classes, carregar_modelo, preparar_imagem
 from src.config import MODOS, carregar_config
 from src.imagem import analisar_cnn, config_cnn, ler_imagem
@@ -14,7 +14,7 @@ from src.modelos import digest_modelo
 from src.rag import PERGUNTA_FOTO, responder
 
 from . import FICHEIRO_SPLITS, PASTA_EXECUCOES, PASTA_IMAGENS
-from .preparar_cnn import validar_manifesto
+from .preparar_cnn import validar_checkpoint, validar_manifesto
 
 def imagens_validacao():
     manifesto = ler_json(FICHEIRO_SPLITS)
@@ -27,6 +27,7 @@ def imagens_validacao():
 def verificar_modelo(destino, apenas_modelo=False):
     cfg = config_cnn()
     checkpoint = RAIZ / cfg.checkpoint
+    digest = validar_checkpoint(checkpoint)
     modelo = carregar_modelo(checkpoint)
     casos = []
     if not apenas_modelo:
@@ -50,7 +51,7 @@ def verificar_modelo(destino, apenas_modelo=False):
     relatorio = {
         "data": agora(), "python": platform.python_version(), "plataforma": platform.platform(),
         "tensorflow": version("tensorflow"), "keras_distribuicao": version("keras-nightly"),
-        "checkpoint_sha256": sha256(checkpoint),
+        "checkpoint_sha256": digest,
         "classes_originais": carregar_classes(), "entrada": list(modelo.input_shape),
         "saida": list(modelo.output_shape), "ativacao": modelo.layers[-1].get_config()["activation"],
         "parametros": modelo.count_params(), "camadas": [l.name for l in modelo.layers],

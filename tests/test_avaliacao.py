@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from estudo import FICHEIRO_SPLITS, analise, avaliar, avaliar_recuperacao, metricas
+from estudo import FICHEIRO_SPLITS, analise, avaliar, avaliar_recuperacao, metricas, preparar_cnn
 from estudo.preparar_cnn import validar_manifesto
 from src import apoio, indice, rag
 from src.apoio import ErroProjeto, sha256
@@ -225,7 +225,7 @@ class MetricasAvaliacao(unittest.TestCase):
             item(chave, modo="llm_cnn", modelo="ensaio", temperatura=0, split="validacao",
                  referencia={"id": "Q1", "expected_action": "responder"},
                  partes=[{"texto": "Texto com evidência.", "fontes": [], "trechos": []}])
-            for chave in ("r1", "r2")
+            for chave in ("r1", "r2", "pendente")
         ]
 
         def linha(chave, parte, suporte, correcao, pergunta="Q1"):
@@ -251,6 +251,12 @@ class MetricasAvaliacao(unittest.TestCase):
         valores = {r["metrica"]: r for r in tabela}
         self.assertAlmostEqual(valores["fidelidade"]["valor"], 2 / 3)
         self.assertEqual(valores["correcao_humana"]["valor"], 0.5)
+        self.assertEqual(valores["cobertura_fidelidade"]["valor"], 3 / 4)
+        self.assertEqual(valores["cobertura_fidelidade"]["n_unidades"], 4)
+        self.assertEqual(valores["n_anotadas_fidelidade"]["valor"], 3)
+        self.assertEqual(valores["cobertura_correcao_humana"]["valor"], 2 / 3)
+        self.assertEqual(valores["cobertura_correcao_humana"]["n_unidades"], 3)
+        self.assertEqual(valores["n_anotadas_correcao_humana"]["valor"], 2)
         self.assertAlmostEqual(valores["kappa_cohen"]["valor"], 0.4)
         self.assertEqual(valores["kappa_cohen"]["n_unidades"], 3)
 
@@ -490,15 +496,20 @@ class DoencaNaResposta(unittest.TestCase):
             self.assertTrue(all(r["afirmacao"] == "Os sinais sugerem esca." for r in linhas))
             self.assertTrue(all(len(r["origem_sha256"]) == 64 for r in linhas))
             for linha in list(linhas):
-                linha.update(suportada="S", resposta_correta="S", classe_resposta="esca", pedido_identificacao="S")
+                linha.update(classe_resposta="esca", pedido_identificacao="S")
+                if linha["chave_resposta"] != "2":
+                    linha.update(suportada="S", resposta_correta="S")
                 # Uma folha antiga pode conter marcações também na nota automática.
                 linhas.append({**linha, "id_afirmacao": f"{linha['chave_resposta']}:1-a", "suportada": "N",
                                "resposta_correta": "N", "classe_resposta": "black_rot", "pedido_identificacao": "N"})
             metricas.csv_gravar(caminho, metricas.COLUNAS_ANOTACAO, linhas)
             tabela = metricas.tabela_respostas_imagem(manifesto, itens, pasta)
         valores = {r["metrica"]: (r["valor"], r["n_unidades"]) for r in tabela}
-        for nome in ("acuracia_doenca_resposta", "fidelidade", "correcao_humana"):
-            self.assertEqual(valores[nome], (1, 3))
+        self.assertEqual(valores["acuracia_doenca_resposta"], (1, 3))
+        for nome in ("fidelidade", "correcao_humana"):
+            self.assertEqual(valores[nome], (1, 2))
+            self.assertEqual(valores[f"cobertura_{nome}"], (2 / 3, 3))
+            self.assertEqual(valores[f"n_anotadas_{nome}"], (2, 3))
 
     def test_conta_por_resposta_e_publica_cobertura_e_exclusoes(self):
         casos = [
@@ -882,6 +893,7 @@ class PercursosAvaliacao(unittest.TestCase):
                 return resposta.model_copy(update={"chamadas": chamadas})
 
             with patch.object(avaliar, "RUNS", raiz), patch.object(avaliar, "config_cnn", return_value=cfg_cnn), \
+                    patch.object(preparar_cnn, "CHECKPOINT_SHA256", sha256(checkpoint)), \
                     patch.object(avaliar, "digest_modelo", return_value="digest de ensaio"), \
                     patch.object(avaliar, "descrever_colecao", return_value={"pontos": 1}), \
                     patch.object(avaliar, "responder", side_effect=resposta_ensaio) as responder:

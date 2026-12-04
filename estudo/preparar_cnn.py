@@ -16,7 +16,18 @@ from . import FICHEIRO_SPLITS, PASTA_DADOS, PASTA_EXECUCOES, PASTA_IMAGENS
 
 PARTICOES = {"train": "treino", "val": "validacao", "test": "teste"}
 SEED_MODELO = 1
+# SHA-256 registado na entrega da ResNet50 de cinco classes, seed 1.
+CHECKPOINT_SHA256 = "385083d14e04fb23a4bfde46737eae4e06d5f4e9ff731ee36ba5779f946c7d8e"
 PASTA_ORIGINAIS_CNN = PASTA_DADOS / "originais/cnn"
+
+
+def validar_checkpoint(caminho):
+    if not caminho.is_file():
+        raise ErroProjeto(f"Falta o checkpoint da CNN: {caminho}. Consultar modelo_keras_cnn/README.md.")
+    digest = sha256(caminho)
+    if digest != CHECKPOINT_SHA256:
+        raise ErroProjeto(f"O checkpoint {caminho.name} não corresponde ao SHA-256 da entrega da CNN seed 1.")
+    return digest
 
 
 def divisoes_originais(seed):
@@ -57,6 +68,10 @@ def validar_manifesto(manifesto, seeds):
 
 
 def preparar(pasta):
+    cfg = config_cnn()
+    if cfg.seed_treino != SEED_MODELO:
+        raise ErroProjeto("A preparação suporta a seed de treino 1 do checkpoint configurado.")
+    digest = validar_checkpoint(RAIZ / cfg.checkpoint)
     carregar_classes()
     original = ler_json(SPLITS_ORIGINAIS)
     with (PASTA_ORIGINAIS_CNN / "manifest_clean.csv").open(encoding="utf-8-sig", newline="") as f:
@@ -106,16 +121,12 @@ def preparar(pasta):
     particao = {i: nome for nome, ids in conjuntos.items() for i in ids}
     imagens = [{"id": i, "classe": MAPEAMENTO[Path(i).parts[0]], "sha256": hashes[i],
                 "grupo": i, "splits": {str(SEED_MODELO): particao[i]}} for i in sorted(hashes)]
-    cfg = config_cnn()
-    if cfg.seed_treino != SEED_MODELO:
-        raise ErroProjeto("A preparação suporta a seed de treino 1 do checkpoint configurado.")
-    modelo = RAIZ / cfg.checkpoint
     manifesto = {
         "dataset": "FieldVitis v2 + Outro", "seeds": [SEED_MODELO],
         "classes_originais": original["classes"], "imagens": imagens,
         "proveniencia": {"splits_originais_sha256": sha256(SPLITS_ORIGINAIS),
                          "seed_treino": SEED_MODELO, "seed_reserva": original["politica"]["holdout_seed"],
-                         "checkpoint_sha256": sha256(modelo)},
+                         "checkpoint_sha256": digest},
     }
     validar_manifesto(manifesto, [SEED_MODELO])
     relatorio = {

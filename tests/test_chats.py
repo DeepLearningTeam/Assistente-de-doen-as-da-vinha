@@ -15,7 +15,7 @@ from app.app import chat_gradio, criar_app, criar_tema, html_fontes, html_modelo
 from src import chats, rag
 from src.apoio import ErroProjeto
 from src.config import carregar_config
-from src.imagem import Visual
+from src.imagem import Visual, descodificar_imagem
 from src.rag import Resposta, historico_util
 
 
@@ -122,7 +122,8 @@ class InterfaceTest(PastaConversasTest):
         textos = ("O fungo entra pelas feridas.", "A infeção progride pelo lenho.")
         passagens = [{**fonte, "id": f"trecho-{n}", "texto": texto, "similaridade": 0.9}
                      for n, texto in enumerate(textos, 1)]
-        partes = [rag.Parte(textos[0], [1]), rag.Parte(textos[1], [2]), rag.Parte(textos[0], [1])]
+        partes = [rag.Parte(textos[0], [1]), rag.Parte(textos[1], [2]),
+                  rag.Parte("As feridas são pontos de entrada.", [1])]
         ambito = rag.Ambito(tema="viticultura", seguimento=False, usa_imagem=False, consulta=turno["pergunta"])
         with patch.object(rag, "decidir_ambito", return_value=ambito), \
                 patch.object(rag, "recuperar", return_value=passagens), \
@@ -202,7 +203,9 @@ class InterfaceTest(PastaConversasTest):
         evento = self.eventos["enviar_turno"]
         estado = evento.outputs[0]
         caminho = Path(self.pasta.name) / "foto.png"
-        Image.new("RGB", (12, 8), "green").save(caminho)
+        original = Image.new("RGB", (12, 8), "green")
+        original.putpixel((0, 0), (255, 0, 0))
+        original.save(caminho)
         resposta = Resposta(
             estado="resposta", texto="Hipótese de esca.",
             visual=Visual(motor="VLM", estado="ok", classe="esca", confianca=0.8),
@@ -213,6 +216,9 @@ class InterfaceTest(PastaConversasTest):
         self.assertEqual([c.kwargs["nova_foto"] for c in responder.call_args_list], [True, False])
         self.assertEqual([c.args[3].size for c in responder.call_args_list], [(12, 8), (12, 8)])
         turnos = chats.abrir(envio["id"])["turnos"]
+        primeira, segunda = [c.args[3].tobytes() for c in responder.call_args_list]
+        self.assertEqual(primeira, original.tobytes())
+        self.assertEqual(segunda, descodificar_imagem(turnos[0]["foto"]).tobytes())
         self.assertEqual([t["nova_foto"] for t in turnos], [True, False])
         self.assertTrue(all(t["com_foto"] and t["foto"] for t in turnos))
 

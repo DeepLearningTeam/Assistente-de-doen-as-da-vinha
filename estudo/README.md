@@ -91,7 +91,7 @@ python -m estudo.avaliar imagem --execucao visao-validacao --modelos cnn vlm --s
 python -m estudo.metricas resumir --execucoes visao-validacao
 ```
 
-O avaliador verifica o hash do checkpoint, a correspondência das partições com o treino e os hashes das imagens executadas. A seed `1` identifica o treino CNN e a sua divisão; a seed de geração do VLM continua a ser `42`. As seeds `42/43/44` das repetições de texto não representam novos treinos CNN. Apenas estão disponíveis pesos da seed 1: não é possível reproduzir três modelos. `estudo.preparar_cnn` adapta as divisões originais da CNN, sem gerar novas amostragens.
+A preparação, o verificador e os dois percursos de avaliação com CNN confirmam o SHA-256 da entrega. Na classificação, o avaliador verifica também a correspondência das partições com o treino e os hashes das imagens executadas. A seed `1` identifica o treino CNN e a sua divisão; a seed de geração do VLM continua a ser `42`. As seeds `42/43/44` das repetições de texto não representam novos treinos CNN. Apenas estão disponíveis pesos da seed 1: não é possível reproduzir três modelos. `estudo.preparar_cnn` adapta as divisões originais da CNN, sem gerar novas amostragens.
 
 Após fixar as condições, comparar **classificação** no teste interno de 77 imagens:
 

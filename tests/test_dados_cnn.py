@@ -1,4 +1,5 @@
 """Verificação do modelo recebido e das partições usadas no estudo."""
+import argparse
 import copy
 import json
 import tempfile
@@ -9,10 +10,10 @@ from unittest.mock import patch
 import numpy as np
 from PIL import Image
 
-from estudo import FICHEIRO_SPLITS, verificar_cnn
+from estudo import FICHEIRO_SPLITS, avaliar, preparar_cnn, verificar_cnn
 from estudo.preparar_cnn import divisoes_originais, validar_manifesto
 from src import rag
-from src.apoio import ErroProjeto, ler_json
+from src.apoio import ErroProjeto, gravar_json, ler_json, sha256
 from src.imagem import config_cnn
 
 
@@ -31,7 +32,7 @@ class VerificadorCNN(unittest.TestCase):
                     patch.object(verificar_cnn, "preparar_imagem", return_value=np.zeros((1, 224, 224, 3), dtype=np.float32)), \
                     patch.object(verificar_cnn, "analisar_cnn", return_value=visual), \
                     patch.object(verificar_cnn, "version", return_value="simulada"), \
-                    patch.object(verificar_cnn, "sha256", return_value="ensaio"):
+                    patch.object(verificar_cnn, "validar_checkpoint", return_value="ensaio"):
                 modelo = carregar.return_value
                 modelo.input_shape, modelo.output_shape = (None, 224, 224, 3), (None, 5)
                 modelo.predict.return_value = np.array([valores])
@@ -45,6 +46,34 @@ class VerificadorCNN(unittest.TestCase):
                 self.assertTrue(relatorio["inferencia_em_imagens"])
                 self.assertTrue(relatorio["casos_validacao"][0]["rejeicao_consistente"])
                 self.assertNotIn("paridade", json.dumps(relatorio))
+
+    def test_checkpoint_trocado_e_rejeitado_mesmo_com_hash_no_manifesto(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pasta = Path(tmp)
+            checkpoint = pasta / "resnet50_seed1.keras"
+            checkpoint.write_bytes(b"checkpoint trocado")
+            foto = pasta / "folha.png"
+            Image.new("RGB", (8, 8)).save(foto)
+            splits = pasta / "splits.json"
+            manifesto = ler_json(FICHEIRO_SPLITS)
+            manifesto["proveniencia"]["checkpoint_sha256"] = sha256(checkpoint)
+            gravar_json(splits, manifesto)
+            cfg = config_cnn().model_copy(update={"checkpoint": str(checkpoint)})
+            classificacao = argparse.Namespace(splits=splits, seeds=[1], split="validacao", limite=1,
+                                                modelos=["cnn"], cnn_checkpoint=str(checkpoint),
+                                                execucao="ensaio-imagem", imagens=pasta)
+            respostas = argparse.Namespace(foto=foto, pergunta="Que doença é esta?",
+                                            condicoes=["llm_cnn"], execucao="ensaio-respostas")
+            with patch.object(preparar_cnn, "config_cnn", return_value=cfg), \
+                    patch.object(avaliar, "config_cnn", return_value=cfg), \
+                    patch.object(verificar_cnn, "config_cnn", return_value=cfg), \
+                    patch.object(avaliar, "RUNS", pasta):
+                for comando, argumentos in ((preparar_cnn.preparar, (pasta,)),
+                                             (avaliar.avaliar_imagem, (classificacao,)),
+                                             (avaliar.avaliar_respostas_imagem, (respostas,)),
+                                             (verificar_cnn.verificar_modelo, (pasta, True))):
+                    with self.subTest(comando=comando.__name__), self.assertRaisesRegex(ErroProjeto, "SHA-256 da entrega"):
+                        comando(*argumentos)
 
 
 class DivisoesCNN(unittest.TestCase):

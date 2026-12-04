@@ -350,7 +350,7 @@ def gerar_partes(config, mensagens, candidatos, registo, etapa="geracao"):
     if not geracao.resposta:
         return [], "geracao"
     texto_completo = "\n\n".join(p.texto for p in geracao.resposta).strip()
-    if len(texto_completo) > 2600 or re.search(r"https?://|\[D\d+\b", texto_completo, re.I):
+    if re.search(r"https?://|\[D\d+\b", texto_completo, re.I):
         return [], "formato"
     partes = []
     for parte in geracao.resposta:
@@ -559,20 +559,24 @@ def responder(pergunta, modo, historico=(), imagem=None, *, config=None, regista
     partes = []
     if visual is not None:
         partes.append({"texto": nota_visual(visual), "fontes": [], "trechos": [], "origem": "nota_visual"})
+    # Reunir as citações das afirmações idênticas depois das verificações.
+    por_texto = {}
     for parte in partes_geradas:
+        por_texto.setdefault(parte.texto.strip(), []).extend(parte.passagens)
+    for texto, passagens in por_texto.items():
         chaves = []
         trechos = []
         if config.rag:
-            for numero in dict.fromkeys(parte.passagens):
+            for numero in dict.fromkeys(passagens):
                 passagem = candidatos[numero]
                 chave = f"{passagem['doc']}:{passagem['pagina']}"
                 trecho = passagem["id"]
                 if trecho not in fontes:
-                    fontes[trecho] = fonte_publica(passagem, parte.texto)
+                    fontes[trecho] = fonte_publica(passagem, texto)
                 trechos.append(trecho)
                 if chave not in chaves:
                     chaves.append(chave)
-        partes.append({"texto": parte.texto.strip(), "fontes": chaves, "trechos": trechos})
+        partes.append({"texto": texto, "fontes": chaves, "trechos": trechos})
     return resultado(
         "resposta", "\n\n".join(p["texto"] for p in partes),
         partes=partes, fontes=list(fontes.values()),

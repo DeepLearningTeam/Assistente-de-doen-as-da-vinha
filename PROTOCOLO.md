@@ -43,7 +43,7 @@ A comparação textual principal utiliza as três condições LLM com as mesmas 
 
 Todos os modos partilham um único prompt de sistema em português de Portugal, com registo formal e impessoal, e o esquema e limite de resposta da secção 9. O sistema permite conhecimento próprio quando não existem passagens e exige evidência documental quando são fornecidas.
 
-Nos pedidos que usam a fotografia, o LLM recebe a mesma hipótese e probabilidades da CNN com e sem RAG, sem fotografia nem sinais observados, pelo que apresenta eventuais sintomas como sinais gerais a confirmar. Cada modo VLM analisa a mesma fotografia numa chamada própria com o mesmo procedimento. A geração final recebe a fotografia e a hipótese, o estado e a descrição resultantes dessa chamada. As diferenças de configuração dentro de cada par ficam na recuperação, citações e recusa.
+Nos pedidos que usam a fotografia, o LLM recebe a mesma hipótese e probabilidades da CNN com e sem RAG, sem fotografia nem sinais observados, pelo que apresenta eventuais sintomas como sinais gerais a confirmar. Cada modo VLM analisa a mesma fotografia numa chamada própria com o mesmo procedimento. A aplicação e o avaliador codificam os novos anexos para o VLM a partir da fotografia original. A reutilização no chat parte da cópia guardada. A geração final recebe a fotografia e a hipótese, o estado e a descrição resultantes dessa chamada. As diferenças de configuração dentro de cada par ficam na recuperação, citações e recusa.
 
 Reparações e revisões preservam o sistema comum, com instruções adicionais em mensagens de contexto. As etapas auxiliares de âmbito e observação visual mantêm parâmetros próprios. A comparação CNN/LLM com VLM envolve modelos e representações visuais diferentes.
 
@@ -68,8 +68,8 @@ O registo identifica `verificar_documento`, a origem nos metadados e se a pesqui
 
 | Medida | Cálculo |
 |---|---|
-| Fidelidade | Afirmações com suporte integral a dividir por todas as afirmações anotadas (`S`, `N`, `parcial`). A nota visual automática fica fora da anotação. |
-| Correção da resposta | Proporção de respostas anotadas marcadas como corretas e completas face à referência. Cada resposta conta uma vez. |
+| Fidelidade | Afirmações com suporte integral a dividir por todas as afirmações anotadas (`S`, `N`, `parcial`). A cobertura inclui todas as afirmações a rever, contando as divisões manuais e excluindo a nota visual automática. |
+| Correção da resposta | Proporção de respostas anotadas marcadas como corretas e completas face à referência. A cobertura inclui todas as respostas geradas, uma vez por resposta. Recusas e erros são contabilizados em separado. |
 | Recall de página@5 | Presença do documento e da página física de referência entre as cinco passagens antes do limiar. Inclui pesquisas com resultado registado, mesmo vazio ou seguido de erro de formato. A cobertura refere-se a todas as tentativas RAG com resposta esperada. |
 | Recall de passagem-fonte@5 | Presença de uma passagem com evidência validada por humanos entre as cinco recuperadas antes do limiar, admitindo alternativas equivalentes validadas. Exige pesquisa registada e referência validada. A cobertura refere-se a todas as tentativas RAG com resposta esperada. |
 | Recusa | Taxa nas perguntas sem suporte e, em separado, nas respondíveis. |
@@ -106,7 +106,7 @@ O teste interno já foi observado durante o desenvolvimento da CNN. Contém seis
 | Ingestão nova | Markdown por página, cabeçalhos, chunks 1200, sobreposição 200, mínimo 50 carateres; OCR registado |
 | Contexto de geração | 8192 tokens; até seis turnos na aplicação, zero nos ensaios |
 | Limite de geração | 1500 tokens por tentativa em todos os modos, com ou sem fotografia, incluindo reparações e revisões da resposta |
-| Formato de geração | JSON com até oito afirmações em `resposta`, cada uma com `texto` de até 360 carateres e `passagens` com até dez números. Preferir uma frase por afirmação. Em RAG, `passagens` contém os números das passagens citadas. Sem RAG, contém apenas `[0]`. Uma lista vazia em `resposta` indica recusa. |
+| Formato de geração | JSON com até oito afirmações em `resposta`, cada uma com `texto` de até 360 carateres e `passagens` com até dez números. Preferir uma frase por afirmação. Em RAG, `passagens` contém os números das passagens citadas. Sem RAG, contém apenas `[0]`. Uma lista vazia em `resposta` indica recusa. A resposta final reúne afirmações de texto idêntico e conserva as citações de todas as ocorrências. |
 | Etapas auxiliares | Âmbito 290 tokens; análise visual 360; verificação documental 75; revisão de reparação livre 60; temperatura 0 |
 
 Os YAML são a referência dos parâmetros. Registar o ambiente, dispositivo, versões, revisões dos modelos, documentos e tempos da máquina da experiência. A CNN é ResNet50, seed 1, modelo completo `.keras`, entrada NHWC float32 `(1,224,224,3)`, EXIF/RGB/redimensionamento bilinear com padding preto e `preprocess_input` ResNet50 (BGR e médias ImageNet, sem dividir por 255). A saída já é softmax; Black_rot, Esca, Healthy, Leaf_blight, Outro são mapeados para black_rot, esca, saudavel, leaf_blight, outro, nesta ordem. Leaf_blight mantém o nome mancha-das-folhas, sem o equiparar a míldio. A regra fornecida rejeita `Outro` ou confiança máxima inferior a 0,58, antes da recuperação e geração da resposta. Quando aceita, a hipótese e as cinco probabilidades chegam ao LLM; `ok` não confirma um diagnóstico. A classe acrescenta contexto à consulta RAG; sem nova fotografia, não se reinjeta a CNN anterior. O VLM mantém as suas quatro classes de folhas e o percurso próprio de rejeição.
