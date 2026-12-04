@@ -2,7 +2,7 @@
 import unittest
 from unittest.mock import patch
 
-from src.config import carregar_config
+from estudo.config import carregar_config
 from src.rag import Ambito, GeracaoDocumental, Parte, Resposta, decidir_ambito, gerar_partes, responder
 
 
@@ -37,8 +37,6 @@ class RespostasTest(unittest.TestCase):
         config = carregar_config("llm_cnn_rag")
         casos = (
             ([Parte("Primeira afirmação.", [1]), Parte("Segunda afirmação.", [0])], "citacoes_ausentes"),
-            ([Parte("Primeira afirmação. 30 por cento têm manchas.", [1])], "afirmacoes_agrupadas"),
-            ([Parte("Primeira afirmação. **As manchas são negras.**", [1])], "afirmacoes_agrupadas"),
             ([Parte("Primeira afirmação.", [1]), Parte("Segunda afirmação.", [2])], "citacoes_invalidas"),
             ([Parte("Exemplos de doenças:", [1])], "incompleta"),
         )
@@ -48,6 +46,17 @@ class RespostasTest(unittest.TestCase):
                 partes, motivo = gerar_partes(config, [], {1: PASSAGEM, 3: PASSAGEM}, None)
                 self.assertEqual(partes, [])
                 self.assertEqual(motivo, esperado)
+
+    def test_afirmacoes_agrupadas_tem_a_mesma_validacao_em_todos_os_modos(self):
+        for modo in ("llm_cnn", "llm_rag_sem_limiar", "llm_cnn_rag", "vlm", "vlm_rag"):
+            config = carregar_config(modo)
+            fontes = {1: PASSAGEM} if config.rag else {}
+            for segunda in ("30 por cento têm manchas.", "**As manchas são negras.**"):
+                parte = Parte(f"Primeira afirmação. {segunda}", [1] if config.rag else [0])
+                with self.subTest(modo=modo, segunda=segunda), patch(
+                    "src.rag.conversar", return_value=GeracaoDocumental(resposta=[parte]),
+                ):
+                    self.assertEqual(gerar_partes(config, [], fontes, None), ([], "afirmacoes_agrupadas"))
 
     def test_abreviatura_de_pagina_nao_divide_afirmacao(self):
         config = carregar_config("llm_cnn_rag")

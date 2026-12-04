@@ -99,6 +99,35 @@ class ContextoTest(unittest.TestCase):
         self.assertEqual(resposta.motivo, "referencia_ambigua")
         pesquisa.assert_not_called()
 
+    def test_seguimento_respeita_novo_assunto_apos_correcao_da_folha(self):
+        historico = historico_com_correcao()
+        historico.append({"pergunta": "Como se trata o oídio da videira?", "modo": "vlm_rag", "resposta": Resposta(
+            estado="resposta", texto="O tratamento do oídio depende da pressão da doença.",
+        ).model_dump()})
+        inicial = Ambito(tema="dependente", seguimento=True, usa_imagem=False, consulta="")
+        consulta = "Como se previne o oídio da videira?"
+        passagem = {**PASSAGEM, "titulo": "Documento de ensaio sobre oídio", "texto": "A prevenção do oídio é descrita."}
+        for modo, correcao in (("vlm_rag", ""), ("vlm_rag", "black rot"), ("vlm", "")):
+            contextual = Ambito(tema="viticultura", seguimento=True, usa_imagem=False, consulta=consulta,
+                                correcao=correcao)
+            partes = [Parte(passagem["texto"], [1] if modo == "vlm_rag" else [])]
+            with self.subTest(modo=modo, correcao=correcao), patch("src.rag.conversar", side_effect=[inicial, contextual]), \
+                    patch("src.rag.recuperar", return_value=[passagem]) as pesquisar, \
+                    patch("src.rag.gerar_partes", side_effect=[([], "afirmacoes_agrupadas"), (partes, "")]) as gerar, \
+                    patch("src.rag.confirmar_suporte", return_value=True), \
+                    patch("src.rag.verificar_adequacao", return_value=True) as verificar:
+                resposta = responder("E como se previne?", modo, historico)
+                self.assertEqual(resposta.estado, "resposta")
+                if modo == "vlm_rag":
+                    self.assertEqual(resposta.consulta, consulta)
+                    self.assertEqual(pesquisar.call_args.args[1], consulta)
+                else:
+                    pesquisar.assert_not_called()
+                    self.assertEqual(verificar.call_args.args[1], consulta)
+                pedido = gerar.call_args_list[0].args[1][-1].content
+                self.assertIn(consulta, pedido)
+                self.assertNotIn("black rot", pedido)
+
     def test_seguimento_com_anexo_ignorado_reavalia_ambito_com_historico(self):
         pergunta = "E como se previne?"
         inicial = Ambito(tema="dependente", seguimento=False, usa_imagem=False, consulta="")
