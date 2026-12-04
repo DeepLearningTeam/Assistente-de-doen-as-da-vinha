@@ -44,20 +44,13 @@ Colocar em `ficheiros_setup/`, na raiz do projeto, os ficheiros necessários dis
 | `outro.zip` | Imagens da classe `Outro` para preparar os dados de avaliação. |
 | `docs_do_corpus.zip` | [Importação opcional dos PDF](#61-importar-os-pdf). |
 
-A cópia do modelo de cinco classes recebe o nome `modelo_keras_cnn/resnet50_seed1.keras`, mesmo quando a origem tem a extensão adicional `.zip`. **O modelo já está no formato Keras. Copiar o ficheiro inteiro, sem o descompactar.**
+**Ambiente Python**
 
 **Windows PowerShell**
 
 ```powershell
 py -3.14 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-
-# Modelo da CNN
-$modeloCnn = '.\ficheiros_setup\resnet50_seed1.keras'
-if (-not (Test-Path -LiteralPath $modeloCnn -PathType Leaf)) {
-    $modeloCnn += '.zip'
-}
-Copy-Item -LiteralPath $modeloCnn -Destination '.\modelo_keras_cnn\resnet50_seed1.keras' -ErrorAction Stop
 ```
 
 Se o launcher `py -3.14` não reconhecer o Python instalado, verificar `python --version`. Se indicar Python 3.14, o ambiente pode ser criado com `python -m venv .venv`.
@@ -81,13 +74,6 @@ O âmbito `Process` limita o bypass à sessão atual. A alteração termina quan
 python3.14 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-
-# Modelo da CNN
-modelo_cnn=./ficheiros_setup/resnet50_seed1.keras
-if [ ! -f "$modelo_cnn" ]; then
-    modelo_cnn="${modelo_cnn}.zip"
-fi
-cp "$modelo_cnn" ./modelo_keras_cnn/resnet50_seed1.keras
 ```
 
 Com o Ollama aberto, descarregar os modelos. Se o serviço estiver parado, executar `ollama serve` noutro terminal e mantê-lo aberto.
@@ -96,6 +82,30 @@ Com o Ollama aberto, descarregar os modelos. Se o serviço estiver parado, execu
 ollama pull qwen3:1.7b-q4_K_M
 ollama pull qwen2.5vl:3b-q4_K_M
 ollama list
+```
+
+**Modelo da CNN**
+
+A cópia do modelo de cinco classes recebe o nome `modelo_keras_cnn/resnet50_seed1.keras`, mesmo quando a origem tem a extensão adicional `.zip`. **O modelo já está no formato Keras. Copiar o ficheiro inteiro, sem o descompactar.**
+
+**Windows PowerShell**
+
+```powershell
+$modeloCnn = '.\ficheiros_setup\resnet50_seed1.keras'
+if (-not (Test-Path -LiteralPath $modeloCnn -PathType Leaf)) {
+    $modeloCnn += '.zip'
+}
+Copy-Item -LiteralPath $modeloCnn -Destination '.\modelo_keras_cnn\resnet50_seed1.keras' -ErrorAction Stop
+```
+
+**macOS ou Linux**
+
+```bash
+modelo_cnn=./ficheiros_setup/resnet50_seed1.keras
+if [ ! -f "$modelo_cnn" ]; then
+    modelo_cnn="${modelo_cnn}.zip"
+fi
+cp "$modelo_cnn" ./modelo_keras_cnn/resnet50_seed1.keras
 ```
 
 ### 3.2. Ligar à coleção partilhada
