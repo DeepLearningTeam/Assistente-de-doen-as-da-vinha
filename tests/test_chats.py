@@ -84,7 +84,8 @@ class ConversasTest(PastaConversasTest):
             chats.abrir("../fora")
 
     def test_ultima_foto_nao_recua_depois_de_uma_rejeicao(self):
-        turnos = [{"com_foto": True, "foto": "FOTO_A"}, {"com_foto": True, "foto": None}, {"com_foto": False}]
+        turnos = [{"com_foto": True, "foto": "FOTO_A"},
+                  {"com_foto": True, "foto": None, "miniatura_chat": "MINIATURA"}, {"com_foto": False}]
         self.assertIsNone(chats.ultima_foto({"turnos": turnos}))
 
     def test_ultima_foto_aceita_turnos_antigos_e_ignora_seguimento_textual(self):
@@ -211,7 +212,8 @@ class InterfaceTest(PastaConversasTest):
             visual=Visual(motor="VLM", estado="ok", classe="esca", confianca=0.8),
         )
         with patch("app.app.responder", return_value=resposta) as responder:
-            envio = list(evento.fn(chats.novo_chat(), "Que doença é esta?", str(caminho), "vlm", False))[-1][estado]
+            exibido = list(evento.fn(chats.novo_chat(), "Que doença é esta?", str(caminho), "vlm", False))[-1]
+            envio = exibido[estado]
             list(evento.fn(envio, "E que sinais se veem?", None, "vlm", True))
         self.assertEqual([c.kwargs["nova_foto"] for c in responder.call_args_list], [True, False])
         self.assertEqual([c.args[3].size for c in responder.call_args_list], [(12, 8), (12, 8)])
@@ -221,6 +223,14 @@ class InterfaceTest(PastaConversasTest):
         self.assertEqual(segunda, descodificar_imagem(turnos[0]["foto"]).tobytes())
         self.assertEqual([t["nova_foto"] for t in turnos], [True, False])
         self.assertTrue(all(t["com_foto"] and t["foto"] for t in turnos))
+        conversa = evento.outputs[1]
+        reaberto = self.eventos["abrir_da_lateral"].fn(envio["id"])
+        for resultado in (exibido, reaberto):
+            pergunta, foto = conversa.postprocess(resultado[conversa]).root[0].content
+            self.assertEqual(pergunta.text, "Que doença é esta?")
+            self.assertEqual(foto.component, "image")
+            with Image.open(foto.value["path"]) as miniatura:
+                self.assertEqual(miniatura.size, original.size)
 
     def test_fotografia_ignorada_preserva_o_caso_e_impede_reutilizacao(self):
         evento = self.eventos["enviar_turno"]
@@ -228,7 +238,7 @@ class InterfaceTest(PastaConversasTest):
         caminho_a = Path(self.pasta.name) / "folha.png"
         caminho_b = Path(self.pasta.name) / "outra.png"
         Image.new("RGB", (12, 8), "green").save(caminho_a)
-        Image.new("RGB", (12, 8), "red").save(caminho_b)
+        Image.new("RGB", (660, 330), "red").save(caminho_b)
         visual = Resposta(
             estado="resposta", texto="Hipótese de esca.",
             visual=Visual(motor="VLM", estado="ok", classe="esca", confianca=0.8),
@@ -247,7 +257,31 @@ class InterfaceTest(PastaConversasTest):
         self.assertTrue(ultimo["com_foto"])
         self.assertFalse(ultimo["nova_foto"])
         self.assertIsNone(ultimo["foto"])
+        self.assertEqual(descodificar_imagem(ultimo["miniatura_chat"]).size, (220, 110))
+        conversa = evento.outputs[1]
+        pergunta, miniatura = conversa.postprocess(segundo[conversa]).root[-2].content
+        self.assertEqual(pergunta.text, "Quando se poda?")
+        self.assertEqual(miniatura.component, "image")
         self.assertIsNone(responder.call_args.args[3])
+
+    def test_fotografia_rejeitada_aparece_ao_reabrir_sem_permitir_reutilizacao(self):
+        evento = self.eventos["enviar_turno"]
+        caminho = Path(self.pasta.name) / "foto.png"
+        Image.new("RGB", (12, 8), "red").save(caminho)
+        resposta = Resposta(
+            estado="imagem_rejeitada", texto="A fotografia não parece ser de uma folha de videira.",
+            visual=Visual(motor="VLM", estado="rejeitada"),
+        )
+        with patch("app.app.responder", return_value=resposta):
+            exibido = list(evento.fn(chats.novo_chat(), "Que doença é esta?", str(caminho), "vlm", False))[-1]
+        identificador = exibido[evento.outputs[0]]["id"]
+        reaberto = self.eventos["abrir_da_lateral"].fn(identificador)
+        self.assertIsNone(chats.ultima_foto(chats.abrir(identificador)))
+        self.assertFalse(reaberto[evento.outputs[6]]["visible"])
+        conversa = evento.outputs[1]
+        pergunta, miniatura = conversa.postprocess(reaberto[conversa]).root[0].content
+        self.assertEqual(pergunta.text, "Que doença é esta?")
+        self.assertEqual(miniatura.component, "image")
 
     def test_falha_de_gravacao_preserva_resposta_na_sessao(self):
         evento = self.eventos["enviar_turno"]

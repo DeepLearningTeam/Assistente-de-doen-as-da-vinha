@@ -72,10 +72,15 @@ def rotulo_fonte(fonte):
 def chat_gradio(chat):
     mensagens = []
     for turno in chat["turnos"]:
-        pergunta = texto_md(turno["pergunta"])
-        if turno.get("com_foto"):
-            pergunta += "\n\n*Fotografia anexada*"
-        mensagens.append({"role": "user", "content": pergunta})
+        conteudo = texto_md(turno["pergunta"])
+        if foto := turno.get("foto") or turno.get("miniatura_chat"):
+            conteudo = [conteudo, gr.Image(
+                value=descodificar_imagem(foto), render=False, interactive=False,
+                show_label=False, container=False, buttons=[], alt_text="Fotografia anexada",
+            )]
+        elif turno.get("com_foto"):
+            conteudo += "\n\n*Fotografia anexada*"
+        mensagens.append({"role": "user", "content": conteudo})
 
         resposta = turno["resposta"]
         fontes = {f"{f['doc']}:{f['pagina']}": f for f in resposta["fontes"]}
@@ -308,7 +313,7 @@ def criar_app():
             try:
                 imagem = ler_imagem(caminho_foto) if caminho_foto else None
                 nova_foto = imagem is not None
-                imagem_b64 = codificar_imagem(imagem) if nova_foto else None
+                imagem_b64 = None
                 # Só a reutilização parte da cópia JPEG guardada no histórico.
                 if not nova_foto and reutilizar:
                     imagem_b64 = chats.ultima_foto(chat)
@@ -319,6 +324,8 @@ def criar_app():
                 dados = resposta.model_dump(exclude={"chamadas", "recuperadas", "consulta"})
                 foto_analisada = resposta.visual is not None
                 guardar_foto = foto_analisada and resposta.visual.estado != "rejeitada"
+                if guardar_foto and nova_foto:
+                    imagem_b64 = codificar_imagem(imagem)
                 turno = {
                     "pergunta": (texto or "").strip() or PERGUNTA_FOTO, "modo": modo_escolhido,
                     "com_foto": imagem is not None, "nova_foto": nova_foto and foto_analisada,
@@ -326,6 +333,9 @@ def criar_app():
                     "resposta": dados,
                     "modelos": modelos, "criado": agora(),
                 }
+                if imagem is not None and not guardar_foto:
+                    # A miniatura serve apenas para mostrar o anexo na conversa.
+                    turno["miniatura_chat"] = codificar_imagem(imagem, lado_maximo=220)
                 chat = {
                     **chat,
                     "modo": modo_escolhido, "turnos": [*chat["turnos"], turno],
