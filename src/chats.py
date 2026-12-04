@@ -7,7 +7,7 @@ from uuid import uuid4
 from .apoio import ErroProjeto, RAIZ, agora, gravar_json, ler_json
 from .config import MODOS
 
-PASTA_CHATS = RAIZ / "runs/chats"
+PASTA_CHATS = RAIZ / "data/chats"
 
 
 def novo_chat():

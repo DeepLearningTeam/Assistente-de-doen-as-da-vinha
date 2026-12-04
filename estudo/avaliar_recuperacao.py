@@ -5,9 +5,11 @@ import re
 from collections import Counter
 from pathlib import Path
 
-from .indice import obter_cliente, pesquisar_query_qdrant, descrever_colecao
-from .config import carregar_config
-from .apoio import RAIZ, ErroProjeto
+from src.apoio import RAIZ, ErroProjeto
+from src.config import carregar_config
+from src.indice import obter_cliente, pesquisar_query_qdrant, descrever_colecao
+
+from .avaliar import PERGUNTAS
 from .metricas import carregar_fontes, posicao_fonte, posicao_passagem
 
 # Avaliação de recuperação documental integrada, ligada aos mesmos parâmetros da aplicação.
@@ -40,7 +42,7 @@ def resolver_caminho(caminho: str) -> Path:
 
 def main():
     ap = argparse.ArgumentParser(description="Avalia a recuperação do RAG.")
-    ap.add_argument("csv", nargs="?", default=str(RAIZ / "data/perguntas/perguntas.csv"))
+    ap.add_argument("csv", nargs="?", default=str(PERGUNTAS))
     ap.add_argument("--modo", choices=["denso", "hibrida"], default="hibrida",
                     help="tipo de pesquisa a avaliar")
     ap.add_argument("--split", default="validacao",

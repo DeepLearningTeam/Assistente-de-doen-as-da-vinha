@@ -5,17 +5,19 @@ from importlib.metadata import version
 
 import numpy as np
 
-from .apoio import ErroProjeto, RAIZ, agora, gravar_json, ler_json, sha256, nova_verificacao
-from .cnn_resnet import LIMIAR_CONFIANCA, _carregar_modelo, carregar_classes, carregar_modelo, preparar_imagem
-from .config import MODOS, carregar_config
-from .imagem import analisar_cnn, config_cnn, ler_imagem
-from .indice import descrever_colecao
-from .modelos import digest_modelo
+from src.apoio import ErroProjeto, RAIZ, agora, gravar_json, ler_json, nova_verificacao, sha256
+from src.cnn_resnet import LIMIAR_CONFIANCA, _carregar_modelo, carregar_classes, carregar_modelo, preparar_imagem
+from src.config import MODOS, carregar_config
+from src.imagem import analisar_cnn, config_cnn, ler_imagem
+from src.indice import descrever_colecao
+from src.modelos import digest_modelo
+from src.rag import PERGUNTA_FOTO, responder
+
+from . import FICHEIRO_SPLITS, PASTA_EXECUCOES, PASTA_IMAGENS
 from .preparar_cnn import validar_manifesto
-from .rag import PERGUNTA_FOTO, responder
 
 def imagens_validacao():
-    manifesto = ler_json(RAIZ / "data/splits.json")
+    manifesto = ler_json(FICHEIRO_SPLITS)
     validar_manifesto(manifesto, [1])
     return {classe: next(i for i in manifesto["imagens"]
                         if i["classe"] == classe and i["splits"]["1"] == "validacao")
@@ -29,7 +31,7 @@ def verificar_modelo(destino, apenas_modelo=False):
     casos = []
     if not apenas_modelo:
         for classe, item in imagens_validacao().items():
-            foto = RAIZ / "data/imagens" / item["id"]
+            foto = PASTA_IMAGENS / item["id"]
             imagem = ler_imagem(foto)
             tensor = preparar_imagem(imagem)
             assert tensor.shape == (1, 224, 224, 3) and tensor.dtype == np.float32
@@ -75,7 +77,7 @@ def verificar_servicos(destino):
         servicos["qdrant"] = {"disponivel": False, "tipo_erro": type(erro).__name__,
                                "mensagem": "Não foi possível consultar o esquema/payloads; verificar rede e credenciais em privado."}
     gravar_json(destino / "servicos.json", servicos)
-    foto = RAIZ / "data/imagens" / imagens_validacao()["esca"]["id"]
+    foto = PASTA_IMAGENS / imagens_validacao()["esca"]["id"]
     resultados = []
     for modo in MODOS:
         config = carregar_config(modo)
@@ -106,7 +108,7 @@ def main():
     grupo.add_argument("--servicos", action="store_true", help="Geração real nos quatro modos; exige imagens de validação.")
     grupo.add_argument("--apenas-modelo", action="store_true", help="Verificar os pesos e a arquitetura sem exigir imagens.")
     args = parser.parse_args()
-    destino = nova_verificacao("cnn")
+    destino = nova_verificacao("cnn", destino=PASTA_EXECUCOES / "verificacao")
     print(f"Relatórios em {destino}.", flush=True)
     try:
         verificar_modelo(destino, apenas_modelo=args.apenas_modelo)

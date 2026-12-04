@@ -1,5 +1,4 @@
 """Testes locais: Qdrant real em memória; modelos substituídos por dados de ensaio."""
-import argparse
 import json
 import tempfile
 import unittest
@@ -12,7 +11,7 @@ from PIL import Image
 from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, Modifier, PointStruct, SparseVector, SparseVectorParams, VectorParams
 
-from src import avaliar, chats, indice, ingestao, rag
+from src import chats, indice, ingestao, rag
 from src.apoio import ErroProjeto
 from src.config import MODOS, carregar_config
 from src.corpus import ler_corpus
@@ -246,28 +245,6 @@ class Integracao(unittest.TestCase):
         for modo, tem_foto in (("vlm", True), ("vlm_rag", True)):
             mensagens = rag.mensagens_resposta(carregar_config(modo), "Que sinais vês?", [], visual, imagem, {1: p})
             self.assertEqual(isinstance(mensagens[-1].content, list), tem_foto)
-
-    def test_avaliacao_guarda_referencia_sem_a_enviar(self):
-        with tempfile.TemporaryDirectory() as tmp, \
-             patch.object(avaliar, "RUNS", Path(tmp)), \
-             patch.object(avaliar, "digest_modelo", return_value="digest_ensaio"), \
-             patch.object(avaliar, "descrever_colecao", return_value={"pontos": 1}), \
-             patch.object(avaliar, "responder", return_value=rag.Resposta(estado="resposta", texto="Ensaio")) as responder:
-            args = argparse.Namespace(split="validacao", limite=1, condicoes=["llm_cnn", "llm_cnn_rag"],
-                                      execucao="ensaio", repeticoes=1, temperaturas=[0])
-            avaliar.avaliar_texto(args)
-            chamadas = responder.call_args_list
-            self.assertEqual(len(chamadas), 2)
-            ref = avaliar.ler_perguntas()[0]
-            for chamada in chamadas:
-                self.assertEqual(chamada.args[0], ref["pergunta"])
-                self.assertNotIn("historico", chamada.kwargs)  # valor predefinido: ()
-                self.assertNotIn("imagem", chamada.kwargs)
-                self.assertNotIn(ref["resposta_ref"], chamada.args[0])
-            itens = list((Path(tmp) / "ensaio/itens").glob("*.json"))
-            self.assertEqual(len(itens), 2)
-            for ficheiro in itens:
-                self.assertEqual(json.loads(ficheiro.read_text(encoding="utf-8"))["referencia"], ref)
 
     def test_historico_entre_modos_e_persistencia(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(chats, "PASTA_CHATS", Path(tmp)):

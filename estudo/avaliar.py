@@ -9,18 +9,20 @@ from collections import Counter
 from pathlib import Path
 from time import perf_counter
 
-from .apoio import ErroProjeto, RAIZ, agora, gravar_json, ler_json, sha256, FICHEIRO_SPLITS, PASTA_IMAGENS
-from .config import EXPERIENCIAS, MODOS, carregar_config
-from .corpus import CSV_CORPUS, ler_corpus, selecionadas
-from .imagem import CLASSES, analisar_cnn, config_cnn, ler_imagem
-from .indice import descrever_colecao
-from .modelos import ErroFormato, digest_modelo
-from .preparar_cnn import validar_manifesto
-from .rag import atos_mencionados, responder
-from .vlm import analisar_vlm
+from src.apoio import ErroProjeto, RAIZ, agora, gravar_json, hashes_ficheiros, ler_json, sha256
+from src.corpus import CSV_CORPUS, ler_corpus, selecionadas
+from src.imagem import CLASSES, analisar_cnn, config_cnn, ler_imagem
+from src.indice import descrever_colecao
+from src.modelos import ErroFormato, digest_modelo
+from src.rag import atos_mencionados, responder
+from src.vlm import analisar_vlm
 
-PERGUNTAS = RAIZ / "data/perguntas/perguntas.csv"
-RUNS = RAIZ / "runs"
+from . import FICHEIRO_SPLITS, PASTA_DADOS, PASTA_EXECUCOES, PASTA_IMAGENS
+from .config import EXPERIENCIAS, MODOS, carregar_config
+from .preparar_cnn import validar_manifesto
+
+PERGUNTAS = PASTA_DADOS / "perguntas/perguntas.csv"
+RUNS = PASTA_EXECUCOES
 CONDICOES_TEXTO = ("llm_cnn", "llm_rag_sem_limiar", "llm_cnn_rag")
 
 
@@ -70,7 +72,7 @@ def preparar_execucao(nome, parametros):
         **parametros, "commit": commit_atual(),
         "protocolo_sha256": sha256(RAIZ / "PROTOCOLO.md"),
         "ambiente": {"python": platform.python_version(), "plataforma": platform.platform()},
-        "codigo_sha256": {p.name: sha256(p) for p in sorted((RAIZ / "src").glob("*.py"))},
+        "codigo_sha256": hashes_ficheiros("src/*.py", "estudo/*.py"),
     }
     if manifesto.exists():
         if ler_json(manifesto)["parametros"] != parametros:
@@ -246,7 +248,7 @@ def avaliar_respostas_imagem(args):
     if cnn:
         checkpoint = checkpoint_cnn(cnn.checkpoint, cnn.seed_treino)
         if not checkpoint.is_file():
-            raise ErroProjeto(f"Falta o checkpoint da CNN: {checkpoint}. Consultar runs/checkpoints/README.md.")
+            raise ErroProjeto(f"Falta o checkpoint da CNN: {checkpoint}. Consultar modelo_keras_cnn/README.md.")
     indice = None
     for config in configs.values():
         if config.rag and indice is None:
@@ -307,7 +309,7 @@ def main():
     respostas.add_argument("--execucao", required=True)
     for cmd in (texto, imagem):
         cmd.add_argument("--split", choices=["validacao", "teste", "holdout"] if cmd is imagem else ["validacao", "teste"], default="validacao")
-        cmd.add_argument("--execucao", required=True, help="Nome da pasta em runs/. Repetir para retomar.")
+        cmd.add_argument("--execucao", required=True, help="Nome da pasta em estudo/execucoes/. Repetir para retomar.")
         cmd.add_argument("--limite", type=int, help="Número de itens para um ensaio curto de validação.")
     sub.add_parser("dados", help="Validar IDs, páginas e divisão das perguntas.")
     args = parser.parse_args()

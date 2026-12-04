@@ -21,7 +21,7 @@ Os materiais de origem da CNN v2 estão preservados no commit `14c2618a00b3934a1
 
 ## Integração anterior — 18/11/2026
 
-> Registo histórico: contratos e resultados observados na integração de 18/11/2026. As referências a ficheiros e caminhos descrevem essa versão. Os relatórios antigos de `verificacao/` foram removidos na limpeza do projeto; as versões commitadas continuam acessíveis no histórico Git. Para instalação, configuração e verificações atuais, consultar [README.md](README.md) e [PROTOCOLO.md](PROTOCOLO.md).
+> Registo histórico: contratos e resultados observados na integração de 18/11/2026. As referências a ficheiros e caminhos descrevem essa versão. Os relatórios antigos de `verificacao/` foram removidos na limpeza do projeto; as versões commitadas continuam acessíveis no histórico Git. Para instalação, configuração e verificações atuais, consultar [README.md](../../README.md) e [PROTOCOLO.md](../../PROTOCOLO.md).
 
 ### Entrega e proveniência
 

@@ -97,7 +97,7 @@ def analisar_cnn(imagem, checkpoint=None, *, tempos=None):
     if not caminho.is_file():
         raise ErroProjeto(
             f"A CNN ainda não está ligada. Colocar o modelo em {caminho.name} "
-            "conforme runs/checkpoints/README.md ou selecionar um modo VLM."
+            "conforme modelo_keras_cnn/README.md ou selecionar um modo VLM."
         )
     resultado = prever(imagem, caminho, tempos=tempos)
     if not isinstance(resultado, dict):

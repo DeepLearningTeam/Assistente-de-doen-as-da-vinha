@@ -9,11 +9,12 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from src import analise, apoio, avaliar, avaliar_recuperacao, indice, metricas, rag
+from estudo import FICHEIRO_SPLITS, analise, avaliar, avaliar_recuperacao, metricas
+from estudo.preparar_cnn import validar_manifesto
+from src import apoio, indice, rag
 from src.apoio import ErroProjeto, sha256
 from src.config import carregar_config
 from src.imagem import Visual
-from src.preparar_cnn import validar_manifesto
 
 
 def item(chave="r1", **alteracoes):
@@ -629,7 +630,7 @@ class DoencaNaResposta(unittest.TestCase):
 
     def test_exporta_acuracia_pelos_quatro_modos_com_referencia_do_manifesto(self):
         # Só metadados de validação: não executa modelos nem produz resultados científicos.
-        referencia = next(i for i in apoio.ler_json(apoio.FICHEIRO_SPLITS)["imagens"]
+        referencia = next(i for i in apoio.ler_json(FICHEIRO_SPLITS)["imagens"]
                           if i["splits"]["1"] == "validacao" and i["sha256"])
         modos = ("llm_cnn", "llm_cnn_rag", "vlm", "vlm_rag")
         manifesto = {"execucao": "ensaio", "parametros": {
@@ -640,8 +641,8 @@ class DoencaNaResposta(unittest.TestCase):
                    "classe_resposta": referencia["classe"], "afirmacao": "Ensaio."} for m in modos]
         with tempfile.TemporaryDirectory() as tmp:
             raiz = Path(tmp)
-            metricas.csv_gravar(raiz / "fidelidade/ensaio/consenso.csv", metricas.COLUNAS_ANOTACAO, linhas)
-            with patch.object(metricas, "PAPER", raiz), \
+            metricas.csv_gravar(raiz / "anotacoes/ensaio/consenso.csv", metricas.COLUNAS_ANOTACAO, linhas)
+            with patch.object(metricas, "PASTA_ANOTACOES", raiz / "anotacoes"), \
                     patch.object(metricas, "carregar", return_value=(manifesto, itens)):
                 metricas.resumir(["ensaio"], raiz / "resultados", 10)
             tabela = metricas.csv_ler(raiz / "resultados/tabelas/respostas_imagem.csv")
@@ -672,8 +673,9 @@ class DoencaNaResposta(unittest.TestCase):
                 execucoes[nome] = (manifesto, itens)
                 linhas = [{"id_afirmacao": f"{modo}:1", "chave_resposta": modo, "pedido_identificacao": "S",
                            "classe_resposta": classe, "afirmacao": "Ensaio."} for modo in modos]
-                metricas.csv_gravar(raiz / f"fidelidade/{nome}/consenso.csv", metricas.COLUNAS_ANOTACAO, linhas)
-            with patch.object(metricas, "PAPER", raiz), patch.object(metricas, "carregar", side_effect=execucoes.__getitem__), \
+                metricas.csv_gravar(raiz / f"anotacoes/{nome}/consenso.csv", metricas.COLUNAS_ANOTACAO, linhas)
+            with patch.object(metricas, "PASTA_ANOTACOES", raiz / "anotacoes"), \
+                    patch.object(metricas, "carregar", side_effect=execucoes.__getitem__), \
                     patch.object(metricas, "ler_json", return_value={"imagens": imagens}):
                 metricas.resumir(list(execucoes), raiz / "resultados", 10)
             tabelas = raiz / "resultados/tabelas"
@@ -683,7 +685,7 @@ class DoencaNaResposta(unittest.TestCase):
             self.assertEqual([e["nome"] for e in exportacao["execucoes"]], list(execucoes))
             self.assertEqual(exportacao["bootstrap"], 10)
             self.assertEqual(exportacao["execucoes"][0]["itens_sha256"], metricas.assinatura_json(execucoes["ensaio0"][1]))
-            consenso = raiz / "fidelidade/ensaio0/consenso.csv"
+            consenso = raiz / "anotacoes/ensaio0/consenso.csv"
             self.assertEqual(exportacao["ficheiros_sha256"][consenso.as_posix()], sha256(consenso))
         self.assertEqual({r["execucao"] for r in por_execucao}, set(execucoes))
         valores = {(r["split"], r["condicao"], r["metrica"]): (r["valor"], r["n_unidades"]) for r in conjunto}
@@ -734,6 +736,28 @@ class DoencaNaResposta(unittest.TestCase):
 
 
 class PercursosAvaliacao(unittest.TestCase):
+    def test_avaliacao_guarda_referencia_sem_a_enviar(self):
+        with tempfile.TemporaryDirectory() as tmp, \
+             patch.object(avaliar, "RUNS", Path(tmp)), \
+             patch.object(avaliar, "digest_modelo", return_value="digest_ensaio"), \
+             patch.object(avaliar, "descrever_colecao", return_value={"pontos": 1}), \
+             patch.object(avaliar, "responder", return_value=rag.Resposta(estado="resposta", texto="Ensaio")) as responder:
+            args = argparse.Namespace(split="validacao", limite=1, condicoes=["llm_cnn", "llm_cnn_rag"],
+                                      execucao="ensaio", repeticoes=1, temperaturas=[0])
+            avaliar.avaliar_texto(args)
+            chamadas = responder.call_args_list
+            self.assertEqual(len(chamadas), 2)
+            ref = avaliar.ler_perguntas()[0]
+            for chamada in chamadas:
+                self.assertEqual(chamada.args[0], ref["pergunta"])
+                self.assertNotIn("historico", chamada.kwargs)  # valor predefinido: ()
+                self.assertNotIn("imagem", chamada.kwargs)
+                self.assertNotIn(ref["resposta_ref"], chamada.args[0])
+            itens = list((Path(tmp) / "ensaio/itens").glob("*.json"))
+            self.assertEqual(len(itens), 2)
+            for ficheiro in itens:
+                self.assertEqual(json.loads(ficheiro.read_text(encoding="utf-8"))["referencia"], ref)
+
     def test_metricas_exportam_por_execucao_sem_alterar_paper(self):
         with patch("sys.argv", ["metricas", "resumir", "--execucoes", "ensaio_a", "ensaio_b"]), \
                 patch.object(metricas, "resumir") as resumir:
@@ -761,7 +785,7 @@ class PercursosAvaliacao(unittest.TestCase):
             (primeira / "resultado.txt").write_text("preservar", encoding="utf-8")
             segunda = apoio.nova_verificacao("ensaio")
             self.assertNotEqual(primeira, segunda)
-            self.assertEqual(primeira.parent, Path(tmp) / "runs/verificacao")
+            self.assertEqual(primeira.parent, Path(tmp) / "data/verificacoes")
             self.assertEqual((primeira / "resultado.txt").read_text(encoding="utf-8"), "preservar")
             self.assertEqual(json.loads((segunda / "execucao.json").read_text(encoding="utf-8"))["tipo"], "verificacao_funcional")
 
@@ -785,7 +809,7 @@ class PercursosAvaliacao(unittest.TestCase):
             self.assertEqual(linha["rank_pág ±1"], "2")
 
     def test_comparacao_visual_conserva_as_quatro_classes_de_folhas(self):
-        manifesto = apoio.ler_json(apoio.FICHEIRO_SPLITS)
+        manifesto = apoio.ler_json(FICHEIRO_SPLITS)
         validar_manifesto(manifesto, [1])
         # Colocar Outro primeiro torna visível uma eventual inclusão indevida na comparação.
         manifesto["imagens"].sort(key=lambda i: i["classe"] != "outro")

@@ -2,7 +2,8 @@
 import argparse
 from pathlib import Path
 
-from .apoio import ErroProjeto
+from src.apoio import ErroProjeto
+
 from .metricas import agrupar, calibracao_imagem, carregar, csv_gravar, previsao
 from .avaliar import caminho_execucao
 

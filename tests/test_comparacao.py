@@ -7,8 +7,8 @@ from unittest.mock import patch
 from PIL import Image
 from pydantic import ValidationError
 
+from estudo.config import carregar_config
 from src import rag
-from src.config import carregar_config
 from src.imagem import Visual
 
 

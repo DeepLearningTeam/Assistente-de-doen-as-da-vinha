@@ -8,12 +8,15 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
-from .apoio import ErroProjeto, RAIZ, gravar_json, ler_json, sha256, FICHEIRO_SPLITS, PASTA_IMAGENS, nova_verificacao
-from .cnn_resnet import MAPEAMENTO, SPLITS_ORIGINAIS, carregar_classes
-from .imagem import config_cnn
+from src.apoio import ErroProjeto, RAIZ, gravar_json, ler_json, nova_verificacao, sha256
+from src.cnn_resnet import MAPEAMENTO, SPLITS_ORIGINAIS, carregar_classes
+from src.imagem import config_cnn
+
+from . import FICHEIRO_SPLITS, PASTA_DADOS, PASTA_EXECUCOES, PASTA_IMAGENS
 
 PARTICOES = {"train": "treino", "val": "validacao", "test": "teste"}
 SEED_MODELO = 1
+PASTA_ORIGINAIS_CNN = PASTA_DADOS / "originais/cnn"
 
 
 def divisoes_originais(seed):
@@ -56,9 +59,9 @@ def validar_manifesto(manifesto, seeds):
 def preparar(pasta):
     carregar_classes()
     original = ler_json(SPLITS_ORIGINAIS)
-    with (SPLITS_ORIGINAIS.parent / "manifest_clean.csv").open(encoding="utf-8-sig", newline="") as f:
+    with (PASTA_ORIGINAIS_CNN / "manifest_clean.csv").open(encoding="utf-8-sig", newline="") as f:
         limpos = list(csv.DictReader(f))
-    with (SPLITS_ORIGINAIS.parent / "holdout.csv").open(encoding="utf-8-sig", newline="") as f:
+    with (PASTA_ORIGINAIS_CNN / "holdout.csv").open(encoding="utf-8-sig", newline="") as f:
         reservados = list(csv.DictReader(f))
     if {i["path"] for i in reservados} != set(original["holdout"]):
         raise ErroProjeto("O holdout.csv não corresponde às imagens reservadas em splits.json.")
@@ -70,7 +73,7 @@ def preparar(pasta):
         identificador = item["path"]
         foto = (raiz / identificador).resolve()
         if not foto.is_relative_to(raiz) or not foto.is_file():
-            raise ErroProjeto(f"Imagem em falta: {identificador}. As classes devem ficar diretamente em data/imagens/.")
+            raise ErroProjeto(f"Imagem em falta: {identificador}. Colocar as pastas das classes diretamente em {pasta}.")
         conteudo = foto.read_bytes()
         if hashlib.md5(conteudo).hexdigest() != item["md5"]:
             raise ErroProjeto(f"A imagem difere do manifesto original da CNN: {identificador}.")
@@ -133,7 +136,7 @@ def main():
     try:
         manifesto, relatorio = preparar(args.imagens)
         gravar_json(FICHEIRO_SPLITS, manifesto)
-        pasta = nova_verificacao("dados-cnn")
+        pasta = nova_verificacao("dados-cnn", destino=PASTA_EXECUCOES / "verificacao")
         gravar_json(pasta / "divisoes.json", relatorio)
         print(f"{len(manifesto['imagens'])} imagens verificadas; seed de treino 1: "
               f"{relatorio['seeds_originais']['1']['contagens']}.")

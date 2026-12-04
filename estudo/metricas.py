@@ -13,13 +13,14 @@ from statistics import mean, stdev
 
 import numpy as np
 
-from .apoio import ErroProjeto, FICHEIRO_SPLITS, RAIZ, escrever_atomico, gravar_json, ler_json, sha256
+from src.apoio import ErroProjeto, RAIZ, escrever_atomico, gravar_json, ler_json, sha256
+from src.imagem import CLASSES
+
+from . import FICHEIRO_SPLITS, PASTA_ANOTACOES, PASTA_DADOS
 from .avaliar import caminho_execucao
-from .imagem import CLASSES
 from .preparar_cnn import SEED_MODELO
 
-PAPER = RAIZ / "paper"
-FONTES = RAIZ / "data/perguntas/passagens_fonte.csv"
+FONTES = PASTA_DADOS / "perguntas/passagens_fonte.csv"
 COLUNAS_FONTES = (
     "id_pergunta", "split", "pergunta", "criterio_evidencia", "doc_id", "pagina_pdf",
     "passagem_id", "passagem_sha256", "texto_passagem", "evidencia", "estado_validacao", "revisor", "colecao",
@@ -150,7 +151,7 @@ def filtrar_anotacoes(linhas, itens, tipo, nome):
     return list(validas.values())
 
 
-def preparar_anotacao(nome, destino=PAPER / "fidelidade"):
+def preparar_anotacao(nome, destino=PASTA_ANOTACOES):
     manifesto, itens = carregar(nome)
     tipo = manifesto["parametros"]["tipo"]
     if tipo not in {"texto", "resposta_imagem"}:
@@ -278,9 +279,10 @@ def posicao_passagem(passagens, referencia, fontes):
 
 def preparar_fontes(destino, split):
     """Exporta candidatos do índice existente, só por leitura e sem os validar."""
+    from src.config import carregar_config
+    from src.indice import descrever_colecao, obter_cliente
+
     from .avaliar import ler_perguntas
-    from .config import carregar_config
-    from .indice import descrever_colecao, obter_cliente
 
     if destino.exists():
         raise ErroProjeto("O ficheiro de referências já existe; preservado. Usar outro --destino para nova exportação.")
@@ -760,7 +762,7 @@ def resumir(nomes, destino, bootstrap):
     dados_imagem = None
     execucoes_exportadas = []
     ficheiros = {}
-    pasta_anotacoes = PAPER / "fidelidade"
+    pasta_anotacoes = PASTA_ANOTACOES
 
     def registar(caminho):
         if caminho not in ficheiros:
@@ -834,7 +836,7 @@ def main():
     tabelas = sub.add_parser("resumir", help="Gerar os resultados e as tabelas 1 e 2.")
     tabelas.add_argument("--execucoes", nargs="+", required=True)
     tabelas.add_argument("--destino", type=Path,
-                         help="Pasta de exportação; por omissão, runs/<execucao>/metricas para cada execução.")
+                         help="Pasta de exportação; por omissão, estudo/execucoes/<execucao>/metricas.")
     tabelas.add_argument("--bootstrap", type=int, default=1000)
     args = parser.parse_args()
     try:

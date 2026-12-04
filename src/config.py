@@ -1,4 +1,4 @@
-"""Os nomes e parâmetros das experiências vivem em configs/."""
+"""Configuração dos modos da aplicação."""
 import os
 from typing import Literal
 
@@ -14,7 +14,6 @@ MODOS = {
     "vlm": "VLM",
     "vlm_rag": "VLM + RAG",
 }
-EXPERIENCIAS = {**MODOS, "llm_rag_sem_limiar": "LLM + RAG sem limiar"}
 
 
 class Config(BaseModel):
@@ -53,16 +52,17 @@ class Config(BaseModel):
         return self
 
 
-def carregar_config(modo="llm_cnn_rag", **alteracoes):
+def carregar_config(modo="llm_cnn_rag", *, ficheiro_modo=None, **alteracoes):
     # Caminho explícito: o arranque não depende da pasta onde o terminal estava.
     # As variáveis da sessão têm prioridade sobre o ficheiro local.
     load_dotenv(RAIZ / ".env", override=False)
-    if modo not in EXPERIENCIAS:
+    if modo not in MODOS:
         raise ErroProjeto(f"Modo desconhecido: {modo}")
     pasta = RAIZ / "configs"
     try:
         base = yaml.safe_load((pasta / "base.yaml").read_text(encoding="utf-8"))
-        via = yaml.safe_load((pasta / f"{modo}.yaml").read_text(encoding="utf-8"))
+        caminho_modo = ficheiro_modo or pasta / f"{modo}.yaml"
+        via = yaml.safe_load(caminho_modo.read_text(encoding="utf-8"))
         valores = {**base, **via, **alteracoes}
         valores["ollama_url"] = os.environ.get("OLLAMA_BASE_URL", valores["ollama_url"])
         valores["qdrant_colecao"] = os.environ.get("QDRANT_COLECAO", valores["qdrant_colecao"])

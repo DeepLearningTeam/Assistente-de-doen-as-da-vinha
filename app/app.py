@@ -429,7 +429,7 @@ def main():
         server_name="127.0.0.1", server_port=args.porta, share=False,
         theme=tema, css_paths=PAGINA / "estilos.css", footer_links=["runs"], run_history=True,
         max_file_size=LIMITE_BYTES, enable_monitoring=False,
-        blocked_paths=[str(RAIZ / "data"), str(RAIZ / "runs"), str(RAIZ / "configs")],
+        blocked_paths=[str(RAIZ / pasta) for pasta in ("data", "runs", "configs", "modelo_keras_cnn", "estudo")],
     )
 
 

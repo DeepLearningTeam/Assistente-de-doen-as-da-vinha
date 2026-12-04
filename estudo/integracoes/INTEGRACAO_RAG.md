@@ -1,4 +1,4 @@
-> Registo histórico da integração RAG de 16/11/2026. As condições e verificações abaixo referem-se a essa versão. Para a configuração e utilização atuais, consultar [README.md](README.md) e [PROTOCOLO.md](PROTOCOLO.md). A integração CNN posterior está em [INTEGRACAO_CNN.md](INTEGRACAO_CNN.md).
+> Registo histórico da integração RAG de 16/11/2026. As condições e verificações abaixo referem-se a essa versão. Para a configuração e utilização atuais, consultar [README.md](../../README.md) e [PROTOCOLO.md](../../PROTOCOLO.md). A integração CNN posterior está em [INTEGRACAO_CNN.md](INTEGRACAO_CNN.md).
 
 # Integração RAG — revisão e verificação
 

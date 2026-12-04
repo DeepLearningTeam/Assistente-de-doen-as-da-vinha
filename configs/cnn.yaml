@@ -1,5 +1,5 @@
 # Modelo ResNet50 completo, com o pré-processamento definido em src/cnn_resnet.py.
-checkpoint: runs/checkpoints/resnet50_seed1.keras
+checkpoint: modelo_keras_cnn/resnet50_seed1.keras
 seed_treino: 1
 # Ordem de data/originais/cnn/splits.json, com identificadores da aplicação.
 classes: [black_rot, esca, saudavel, leaf_blight, outro]

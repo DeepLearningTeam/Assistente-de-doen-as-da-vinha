@@ -8,8 +8,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
-PASTA_IMAGENS = RAIZ / "data/imagens"
-FICHEIRO_SPLITS = RAIZ / "data/splits.json"
 
 
 class ErroProjeto(Exception):
@@ -23,6 +21,10 @@ def agora():
 def sha256(caminho):
     with Path(caminho).open("rb") as ficheiro:
         return hashlib.file_digest(ficheiro, "sha256").hexdigest()
+
+
+def hashes_ficheiros(*padroes):
+    return {p.relative_to(RAIZ).as_posix(): sha256(p) for padrao in padroes for p in sorted(RAIZ.glob(padrao))}
 
 
 def escrever_atomico(caminho, escrever):
@@ -49,17 +51,19 @@ def ler_json(caminho):
     return json.loads(Path(caminho).read_text(encoding="utf-8"))
 
 
-def nova_verificacao(nome):
+def nova_verificacao(nome, *, destino=None):
     """Cria um relatório local com data, sem substituir verificações anteriores."""
     instante = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-    pasta = RAIZ / "runs/verificacao" / f"{instante}-{nome}"
+    base = destino if destino is not None else RAIZ / "data/verificacoes"
+    pasta = base / f"{instante}-{nome}"
     pasta.mkdir(parents=True, exist_ok=False)
+    protocolo = RAIZ / "PROTOCOLO.md"
     gravar_json(pasta / "execucao.json", {
         "tipo": "verificacao_funcional", "criado": agora(),
         "python": platform.python_version(), "plataforma": platform.platform(),
-        "protocolo_sha256": sha256(RAIZ / "PROTOCOLO.md"),
-        "codigo_sha256": {p.name: sha256(p) for p in sorted((RAIZ / "src").glob("*.py"))},
-        "configuracoes_sha256": {p.name: sha256(p) for p in sorted((RAIZ / "configs").glob("*.yaml"))},
-        "testes_sha256": {p.name: sha256(p) for p in sorted((RAIZ / "tests").glob("test_*.py"))},
+        "protocolo_sha256": sha256(protocolo) if protocolo.is_file() else None,
+        "codigo_sha256": hashes_ficheiros("app/*.py", "src/*.py", "estudo/*.py"),
+        "configuracoes_sha256": hashes_ficheiros("configs/*.yaml", "estudo/configs/*.yaml"),
+        "testes_sha256": hashes_ficheiros("tests/test_*.py"),
     })
     return pasta
