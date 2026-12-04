@@ -125,7 +125,7 @@ class InterfaceTest(PastaConversasTest):
                      for n, texto in enumerate(textos, 1)]
         partes = [rag.Parte(textos[0], [1]), rag.Parte(textos[1], [2]),
                   rag.Parte("As feridas são pontos de entrada.", [1])]
-        ambito = rag.Ambito(tema="viticultura", seguimento=False, usa_imagem=False, consulta=turno["pergunta"])
+        ambito = rag.Ambito(tema="viticultura", seguimento=False, consulta=turno["pergunta"])
         with patch.object(rag, "decidir_ambito", return_value=ambito), \
                 patch.object(rag, "recuperar", return_value=passagens), \
                 patch.object(rag, "gerar_partes", return_value=(partes, "")), \

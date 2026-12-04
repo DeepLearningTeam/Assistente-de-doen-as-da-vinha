@@ -5009,1608 +5009,1448 @@
     {
       "id": "Outro/animal_00011.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "f9375169072e9257b008cf3f62985e499aa0aa7f2b1625942853831058ab5297",
       "grupo": "Outro/animal_00011.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "e40ac706c9b82342ac2e95de07a3d7b2"
+      }
     },
     {
       "id": "Outro/animal_00018.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "50886872004279784de4580d20abad2a03c33edff824374b6400b3a94d743349",
       "grupo": "Outro/animal_00018.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "30119227bd590557e3f591d8569ff724"
+      }
     },
     {
       "id": "Outro/animal_00060.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "02abf575994eb623d564ed89faae97483860322ea19995772023daf4db74990e",
       "grupo": "Outro/animal_00060.jpg",
       "splits": {
         "1": "teste"
-      },
-      "md5": "6b3982925e75274f3d81e5245c45fedf"
+      }
     },
     {
       "id": "Outro/animal_00069.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "e2ff6aa5d06d7caa0ecfe4863ebfc87d29476f168613ad6e9e9460f9c72030de",
       "grupo": "Outro/animal_00069.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "d5333e1165cdf50b71709bff8dca08d7"
+      }
     },
     {
       "id": "Outro/animal_00121.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "db6bb82133c73659075e04e41b7d77034b667c6b0f372d802a8eb05d612e712d",
       "grupo": "Outro/animal_00121.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "06b995e36270833ad8711927725223b1"
+      }
     },
     {
       "id": "Outro/animal_00139.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "f53084702171aa79daa44e8921eaa545cb23d3464c6b3da47d784385b6e4cf2e",
       "grupo": "Outro/animal_00139.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "9b2b2c31896934ca96725d87d245f267"
+      }
     },
     {
       "id": "Outro/animal_00141.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "619c16eda8b94bcfacd35c8fc581744a2f8f0c53d9bd72996af23ca430b5de90",
       "grupo": "Outro/animal_00141.jpg",
       "splits": {
         "1": "teste"
-      },
-      "md5": "09cd31a1aa604798d8f8b9491725345d"
+      }
     },
     {
       "id": "Outro/animal_00146.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "faf3b227de9a38af2e53a16fb224cf727c3e2bc8df661d65ee682bd91a4172d4",
       "grupo": "Outro/animal_00146.jpg",
       "splits": {
         "1": "holdout"
-      },
-      "md5": "9d0344b4c711050c4120a07b6a5bc383"
+      }
     },
     {
       "id": "Outro/animal_00190.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "c843f5f5ae6bbb57e49f8beac8ee8f71c491784a8f668b1eb6f76a313d9a85ef",
       "grupo": "Outro/animal_00190.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "c73ae990a223b4cfef8de47e2d4feae4"
+      }
     },
     {
       "id": "Outro/animal_00203.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "39611047a8673524fc19031d9dd94a88aeb4601e4cb02cfab513f0323368fd91",
       "grupo": "Outro/animal_00203.jpg",
       "splits": {
         "1": "teste"
-      },
-      "md5": "ccbdd6ffc1b9d533af14b9249efdb5de"
+      }
     },
     {
       "id": "Outro/animal_00235.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "a8863ca13258cdad0565e92ca606562c81f7d2bd7390cc0e92878b9b9037fe87",
       "grupo": "Outro/animal_00235.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "779a55ec6ab6c02ce94c0a11155d43d8"
+      }
     },
     {
       "id": "Outro/animal_00237.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "5bf92c513086d8154c1c72ec3d142bdef908c3f0c297f2bbc10da09da4fb2462",
       "grupo": "Outro/animal_00237.jpg",
       "splits": {
         "1": "holdout"
-      },
-      "md5": "b1782ae4fa58facd78005bdf49c65a34"
+      }
     },
     {
       "id": "Outro/animal_00243.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "8b1f7534b9a186b2ec607f4f67916cb8148edab5373be847e5397bea1507661e",
       "grupo": "Outro/animal_00243.jpg",
       "splits": {
         "1": "teste"
-      },
-      "md5": "736a9add74297cb259be1ef580731918"
+      }
     },
     {
       "id": "Outro/animal_00265.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "41fdd89e6a4a75400045f3599c5cbf484931971899e144e375bf1c22aa1b638c",
       "grupo": "Outro/animal_00265.jpg",
       "splits": {
         "1": "holdout"
-      },
-      "md5": "5b0491155104f3d3aa06138cd71ad578"
+      }
     },
     {
       "id": "Outro/animal_00269.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "05d6a049376836c492a8fd5f78a1885b9b9e530e55e12ad716eb931bf6174ac6",
       "grupo": "Outro/animal_00269.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "597627b54897c562144dae7dd4c5ca7d"
+      }
     },
     {
       "id": "Outro/animal_00296.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "1fda59e67731bdeb613f4879f4f0a5b8962705845b753d832c8a6987a7c1442d",
       "grupo": "Outro/animal_00296.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "12da30d4a4fe027076b44fb06020e5b6"
+      }
     },
     {
       "id": "Outro/animal_00340.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "83c2431aab814f11faee7b8d89b2c42e7056aa2182388bf82472a7934a950928",
       "grupo": "Outro/animal_00340.jpg",
       "splits": {
         "1": "teste"
-      },
-      "md5": "4553f4a382334f5946cfbf1e64c8c635"
+      }
     },
     {
       "id": "Outro/animal_00375.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "8d7afd3886c0597d903a88097ac14d9f9dba19df0ee7246dbaaef2d5153e722f",
       "grupo": "Outro/animal_00375.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "42f103e8dc225a64cd9a47be62bb813a"
+      }
     },
     {
       "id": "Outro/animal_00389.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "95bb8e2ac945b54d61a820b3e627311867aac99b0e8f4e6629d3d7163a0dfd81",
       "grupo": "Outro/animal_00389.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "4c2b8358788b737bd08635af3dd4378b"
+      }
     },
     {
       "id": "Outro/animal_00480.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "3ca99c33175e7dae3a4b36aafb9cfec5929259a94927a962bad7781a19fbaacf",
       "grupo": "Outro/animal_00480.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "3d8dd762b55dd3560f59a2b4719d17f2"
+      }
     },
     {
       "id": "Outro/animal_00510.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "d56906da05bff44ce7b07562a6f836cb5a06b81ff6d5a607e241f3dad037ca15",
       "grupo": "Outro/animal_00510.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "867da6a193ce063e136b7bc7fcdf099b"
+      }
     },
     {
       "id": "Outro/animal_00511.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "427cf06843b8018c537c6d87a002f6c9259d03fbd0fb75587fe5f4c95c86d56d",
       "grupo": "Outro/animal_00511.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "31c46ed4612e300a9e4018caaaf5fefe"
+      }
     },
     {
       "id": "Outro/animal_00519.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "c44be973501752d1c3d8017760f0d27d401e827d628b7290cf9b768237eb1d8b",
       "grupo": "Outro/animal_00519.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "a902375c4e1eda2b12ba95810259c7d4"
+      }
     },
     {
       "id": "Outro/animal_00540.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "82d7cd79ca40b74f30af26b99fad5082541779403e7d43c20954f07eee23abec",
       "grupo": "Outro/animal_00540.jpg",
       "splits": {
         "1": "teste"
-      },
-      "md5": "9082d7c65d1ab79492c713a21e14c14b"
+      }
     },
     {
       "id": "Outro/animal_00551.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "06497c150683fcf9fa5ab331f4342e64fc44fa0e03f8c13a086a2b700224f7ae",
       "grupo": "Outro/animal_00551.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "42559cd37d8c2ae8b1d0c576fdb0950c"
+      }
     },
     {
       "id": "Outro/animal_00565.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "e03136035bf3b9886f64ff89434d0f616d51cfe7f68174f64f08b468dd86c0d7",
       "grupo": "Outro/animal_00565.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "a235a251f1d5a1fef55713bf0b199bc3"
+      }
     },
     {
       "id": "Outro/animal_00568.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "60963793cbf4f3069e4ef3b4bd98615a635f2edb5e4e75268e9ef486bf980278",
       "grupo": "Outro/animal_00568.jpg",
       "splits": {
         "1": "validacao"
-      },
-      "md5": "6dc7007c4e28650a51fb501f94f363d4"
+      }
     },
     {
       "id": "Outro/animal_00573.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "e49e1c2a5c69b2296743d724360ae1a5ddbbf3e16355a2312441cf3dff7371c3",
       "grupo": "Outro/animal_00573.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "8bd77755dc7c556d0bbcd2fed4e436cb"
+      }
     },
     {
       "id": "Outro/animal_00575.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "80e0d9f22b90c7924e827701d71b1bf08fa6387699e90f0a2427948f3ac95c33",
       "grupo": "Outro/animal_00575.jpg",
       "splits": {
         "1": "validacao"
-      },
-      "md5": "afeef46cfaafef040244f68101c8b1f4"
+      }
     },
     {
       "id": "Outro/animal_00589.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "4898cd8f0298fcc1fa57378f4d95c13a69222102a064c772129c4adb60d1d1a8",
       "grupo": "Outro/animal_00589.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "00271aa59f54260c4bc5d7483a460b0f"
+      }
     },
     {
       "id": "Outro/animal_00602.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "6e179c53bb6c6d725bee0a15908706180de69a694aec8dda954434b613484114",
       "grupo": "Outro/animal_00602.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "e072bbbf11ff0c1b7a05d19d6cb5bbfa"
+      }
     },
     {
       "id": "Outro/animal_00652.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "5bdde0b69fb3d6db9e5a9da43caf94e3c8f305cab0c8f1431007452c27e5e745",
       "grupo": "Outro/animal_00652.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "85237a1b0858270934ba42884b1e2f05"
+      }
     },
     {
       "id": "Outro/animal_00697.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "978672be7f4dc86c829527da52a308e938bed256415fc1a4d1143b0a4774c687",
       "grupo": "Outro/animal_00697.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "1cf1db911b5726d321b11031ccb89986"
+      }
     },
     {
       "id": "Outro/animal_00701.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "2915e1a8cc0df3fbb1d111650d21a46bf8421d7185324507d5e03d4fa812865b",
       "grupo": "Outro/animal_00701.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "b55a0928f30dcc8659c544b2b42befb6"
+      }
     },
     {
       "id": "Outro/animal_00722.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "dcf975e43ebaf64c9860de0fa0fc3e1754618ddd2cae17950991e314d0cbfce2",
       "grupo": "Outro/animal_00722.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "a05db504413d6fd4b0ebbab9f907e5b8"
+      }
     },
     {
       "id": "Outro/animal_00793.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "2f8fbeb1e10608066e6261c2c2ac371eb380ba66c38274631e424d6e551463f4",
       "grupo": "Outro/animal_00793.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "294a8c8bf489d1153c70054da45a0867"
+      }
     },
     {
       "id": "Outro/animal_00796.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "d353c931d6f3e3688525eca30aa276750999f461efac6901b62287ebdb35ac3b",
       "grupo": "Outro/animal_00796.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "faf65c6d3be6c75bd23023dcd35f5bee"
+      }
     },
     {
       "id": "Outro/animal_00797.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "d2a9566d420b1cf20dbf9860ef45047513865cd1f9c34aa675e255fa3f1bcd0e",
       "grupo": "Outro/animal_00797.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "87bb0d0be6153eb2602123eda2a578e0"
+      }
     },
     {
       "id": "Outro/animal_00805.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "df81782574fb7b109511806995305355ef80f534960ce764e97c102bddb13d69",
       "grupo": "Outro/animal_00805.jpg",
       "splits": {
         "1": "teste"
-      },
-      "md5": "7810608eb137c407349458c597b87636"
+      }
     },
     {
       "id": "Outro/animal_00821.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "da6e3bd62996fad9930f382f51c5fee1a93bbe9192b31b854685c803b70278c1",
       "grupo": "Outro/animal_00821.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "5accd9ab19e14079c0327c990f690c49"
+      }
     },
     {
       "id": "Outro/animal_00842.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "8a121b413fa0dd8bdb8aa4d0db796d70623c2055d3f25e137a52ec0f54bcdb48",
       "grupo": "Outro/animal_00842.jpg",
       "splits": {
         "1": "validacao"
-      },
-      "md5": "1b97ab79f96f38e029ce27c35d5b1a9f"
+      }
     },
     {
       "id": "Outro/animal_00856.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "3ca892d2523c1bbb5a36bd0dab8b48663be8ed41fa8ffd6c93aa6525523ab615",
       "grupo": "Outro/animal_00856.jpg",
       "splits": {
         "1": "teste"
-      },
-      "md5": "24576f6f258762575fbb5a1354cab434"
+      }
     },
     {
       "id": "Outro/animal_00863.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "1364f78e7412b644929deb755eea32ca02d6cfbda3a40122b24f38147e7cba0d",
       "grupo": "Outro/animal_00863.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "6dd42869de906ddf13580634d51adb08"
+      }
     },
     {
       "id": "Outro/animal_00892.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "b41871e3c03968b688a96bdb469770b13ffc84af183d357bd4ce677364a18dfe",
       "grupo": "Outro/animal_00892.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "675b8ad7c3bf7dfa34c2f8723b5a3d50"
+      }
     },
     {
       "id": "Outro/animal_00895.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "8c126de4ddc45883443a680e253e3fef930de762434be07274b5665f1b42d2a7",
       "grupo": "Outro/animal_00895.jpg",
       "splits": {
         "1": "validacao"
-      },
-      "md5": "774022bcb482ddb4e04de5faba5443d3"
+      }
     },
     {
       "id": "Outro/animal_00908.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "c25535a98b3bc10af1375442312089cc800f54afd1fd0f7e23d5b354b23c9271",
       "grupo": "Outro/animal_00908.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "3a43dd82d8e2d3a0925b2d9b698f9223"
+      }
     },
     {
       "id": "Outro/animal_00927.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "6db850e0f7e5e05fb88203ce46a27a446a32dba8dd67147d747d56fdb2e848e2",
       "grupo": "Outro/animal_00927.jpg",
       "splits": {
         "1": "holdout"
-      },
-      "md5": "dcc90c877c180a81d62b29c33ee42a20"
+      }
     },
     {
       "id": "Outro/animal_00943.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "b41517a428d0b412b5d41201f4273f9d37fdd777bff8f50f3ccfec7e10882394",
       "grupo": "Outro/animal_00943.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "91d50a48cc1868899aea9a1eb2b970d3"
+      }
     },
     {
       "id": "Outro/animal_00963.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "b4cabdd1035fe4597894fb6c6f922795705824bab6f3d2e4c20ff3748d2aecb1",
       "grupo": "Outro/animal_00963.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "3098eb112ab46c0e6d034dc52e9eed71"
+      }
     },
     {
       "id": "Outro/animal_00988.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "ddd3bcd94cc7bddda62e5df488149de07a918f2491afc3d81a8566f31b2a3c67",
       "grupo": "Outro/animal_00988.jpg",
       "splits": {
         "1": "holdout"
-      },
-      "md5": "ea2f3c53216adb67470c59a4c0888d11"
+      }
     },
     {
       "id": "Outro/feijao_00001.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "b00c15aa22a83ec5a9f97c0262904aabc457cdd5975e225e378ebf1ad79a3f2a",
       "grupo": "Outro/feijao_00001.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "b305afbf047e223997deb7f16e8cf2d6"
+      }
     },
     {
       "id": "Outro/feijao_00026.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "8fa4449de5fc26f6ab38f469cca6480f1d86079126a46541b8f6740209582c97",
       "grupo": "Outro/feijao_00026.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "93f93229876e7c2407b3ee2df45e8fbe"
+      }
     },
     {
       "id": "Outro/feijao_00056.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "992e15225f7ea069239a847fb61a817c98c5111f91e57bd53383460014d242e7",
       "grupo": "Outro/feijao_00056.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "ec742410c698100055cfd78b9b4a647c"
+      }
     },
     {
       "id": "Outro/feijao_00082.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "ce8e1294a008b79ecef0dee7c5ed8660a2f973c704056cbf46aa534ec06547b7",
       "grupo": "Outro/feijao_00082.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "e388a27078aeea28ba7191a798c5ac97"
+      }
     },
     {
       "id": "Outro/feijao_00092.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "4c2ddb71466d6b6d43fcd8ab4358848e244165c9dfa7623464565e9db7cafdcf",
       "grupo": "Outro/feijao_00092.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "5fb85c084ce56ad17dc0d8b2d8c08cc7"
+      }
     },
     {
       "id": "Outro/feijao_00103.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "961daac9ad279e514de0a15eabea3022aa02a68992c45eed7ab1265502a5dc8c",
       "grupo": "Outro/feijao_00103.jpg",
       "splits": {
         "1": "validacao"
-      },
-      "md5": "c802f5e2d765b6b49451e5f2260c1b0e"
+      }
     },
     {
       "id": "Outro/feijao_00123.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "c66b367a3fe55c63e69f049fc50b2fc384bf78bf9a984337e9205dd07460a282",
       "grupo": "Outro/feijao_00123.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "9dfd5432c0505eb79c79ca839f30b480"
+      }
     },
     {
       "id": "Outro/feijao_00132.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "6bf77347de4664d2031d8c1bebf634b2ca7fb58129e66d03ff0044daa2fb031c",
       "grupo": "Outro/feijao_00132.jpg",
       "splits": {
         "1": "holdout"
-      },
-      "md5": "22a6e93b49ddda1c1c4907ab41b1cbe4"
+      }
     },
     {
       "id": "Outro/feijao_00134.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "8cfe48dd45be79f31594ba6f5196eb0a18b7786c1d63587785a5a829caa7bc45",
       "grupo": "Outro/feijao_00134.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "a67af80b0195b425c850498eb0497a8d"
+      }
     },
     {
       "id": "Outro/feijao_00145.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "1e87bd2f4aec5028da3a80c530007c750aa5408c40c51d3ec98a49432958bd91",
       "grupo": "Outro/feijao_00145.jpg",
       "splits": {
         "1": "holdout"
-      },
-      "md5": "f9272b586bda384441095e75f8c942ca"
+      }
     },
     {
       "id": "Outro/feijao_00159.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "540f06efbe3225b8e4ef94260213ca1fc9b133e14961ff46539defdbd97e3426",
       "grupo": "Outro/feijao_00159.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "08a0f5ac785b7743e9911fb4e035a6f5"
+      }
     },
     {
       "id": "Outro/feijao_00173.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "84a6c686ef86e464588dc6b7a933a08bbf1bb8351726b82c2cce2f3d45bfdee0",
       "grupo": "Outro/feijao_00173.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "46048f7b0e6c9d5259e9400643097672"
+      }
     },
     {
       "id": "Outro/feijao_00237.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "88287d7b23a9441c041b3638b13fe3ba2fd8cd97aeef4b55b5356d5690dfa663",
       "grupo": "Outro/feijao_00237.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "43f97af854743a8bc1612925191931ef"
+      }
     },
     {
       "id": "Outro/feijao_00246.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "6b9d330bf4c73f1f781c02225f5e501879bd47e4d1c145ede2ebd53a7a227779",
       "grupo": "Outro/feijao_00246.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "410b9e076e064959ca054ce9dff4218b"
+      }
     },
     {
       "id": "Outro/feijao_00251.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "b689c7d76e7e11cda836937ecae518a08428c36e6955aaf17ca6717ef285678a",
       "grupo": "Outro/feijao_00251.jpg",
       "splits": {
         "1": "validacao"
-      },
-      "md5": "d8e927eab4bd3fff90fd57e8ccf59dd8"
+      }
     },
     {
       "id": "Outro/feijao_00253.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "6271ba5ab889765b00de451e4e17aee1b142ebf0230cb22d0c940a4778918a35",
       "grupo": "Outro/feijao_00253.jpg",
       "splits": {
         "1": "teste"
-      },
-      "md5": "3463b55d807d778a1fd7a354373ca1b1"
+      }
     },
     {
       "id": "Outro/feijao_00262.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "b2770e93b7e194faa76a2661bb96b763ae0aee98e0595aee24d7b71db73121a3",
       "grupo": "Outro/feijao_00262.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "32805ca8ebb48bf1d14a1fe731439020"
+      }
     },
     {
       "id": "Outro/feijao_00275.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "95d10811c1a0c1839f742d62d889598b5eee1e8ed7c8bf7f89bfbd329150c064",
       "grupo": "Outro/feijao_00275.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "8ea9eae107426e864417168a2adb8c89"
+      }
     },
     {
       "id": "Outro/feijao_00290.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "551e23ce4df94bbf154889fbeb9eab5233805bba9dd9f303f2d7454039406a2b",
       "grupo": "Outro/feijao_00290.jpg",
       "splits": {
         "1": "validacao"
-      },
-      "md5": "d99d1ce8a154387af7b7a42041be3cb0"
+      }
     },
     {
       "id": "Outro/feijao_00349.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "2b2fa8f636f585ea454fd711989c68a321ccd4008e762cd3a326b203cf1594be",
       "grupo": "Outro/feijao_00349.jpg",
       "splits": {
         "1": "holdout"
-      },
-      "md5": "0792552a0e47fdaaede3fd0611f781f1"
+      }
     },
     {
       "id": "Outro/feijao_00431.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "3a8676ed3ae6c6df1c48845492f1a3056d99196d8b90996aab6a3617602bac15",
       "grupo": "Outro/feijao_00431.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "efb21868558235c7d008e063e53ddb6b"
+      }
     },
     {
       "id": "Outro/feijao_00439.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "380b251a5b11623138421130aa0378b19a6aa3f7cbd97da79b8683b20a438818",
       "grupo": "Outro/feijao_00439.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "88eeec3e577b5c5f5d5d346772f9f56c"
+      }
     },
     {
       "id": "Outro/feijao_00468.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "7d45de310913356b742434b6a5150e952ec241fc1ef2c08ec43db4b3e1d71f49",
       "grupo": "Outro/feijao_00468.jpg",
       "splits": {
         "1": "teste"
-      },
-      "md5": "069e2cddd3a7547c02a31ced5ae95ca3"
+      }
     },
     {
       "id": "Outro/feijao_00472.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "9bffa066b0d9405cb8c52994390d65ae25b1b5a3804bb45838c251bffc402cbd",
       "grupo": "Outro/feijao_00472.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "25eb3aa6d85fcb1430ef6be5e6d19e6e"
+      }
     },
     {
       "id": "Outro/feijao_00510.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "f57298cfbc507ca02c5ae73e29e965aaa9ffdbd2b18be20789002f6d9df02142",
       "grupo": "Outro/feijao_00510.jpg",
       "splits": {
         "1": "teste"
-      },
-      "md5": "b3f7810b16eec6f74b7f01f1efdf67ec"
+      }
     },
     {
       "id": "Outro/feijao_00533.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "87f1a2054803a368381bad86ceceacc12dedc07cb38572f759a4a1e8e1aa6ad9",
       "grupo": "Outro/feijao_00533.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "af11f02d6ba3a36d3ad9c9693ffb79e3"
+      }
     },
     {
       "id": "Outro/feijao_00553.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "2d297491e374f4f597647a4096262ad99212c879a6f17da3fcd34ddfec8db4a6",
       "grupo": "Outro/feijao_00553.jpg",
       "splits": {
         "1": "validacao"
-      },
-      "md5": "2f6aef06bcfb58ec82f8818c7631644a"
+      }
     },
     {
       "id": "Outro/feijao_00577.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "7bbd96e1760235448a21f934c6007906b278574c45698148273dbe0ef21ba6af",
       "grupo": "Outro/feijao_00577.jpg",
       "splits": {
         "1": "validacao"
-      },
-      "md5": "6a854a052c8dce152fdedb9a1ce60383"
+      }
     },
     {
       "id": "Outro/feijao_00578.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "4df0290d1a1441a0fbc6781e896a66ea08a12557abb79b6e93b9c446c1cdcda3",
       "grupo": "Outro/feijao_00578.jpg",
       "splits": {
         "1": "holdout"
-      },
-      "md5": "20eb81058a65c7795d5bb0b82c91ed38"
+      }
     },
     {
       "id": "Outro/feijao_00587.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "203eb3a84432ea9a33535c74b6af4b380f0fdddf9293ed6176a80c350a6eccaa",
       "grupo": "Outro/feijao_00587.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "3b801c9abbf785f36ab4d3075898c48a"
+      }
     },
     {
       "id": "Outro/feijao_00590.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "1ec4ee61e38c789effc9f7d2d14b74bff47625dd3475202828b34ae291a4e26b",
       "grupo": "Outro/feijao_00590.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "f9b9b5a1d98c13224ba336d7d935b7fd"
+      }
     },
     {
       "id": "Outro/feijao_00597.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "10e22f3958036cce0f4696a0138e9af50be856bd7886d13ac2a1395ebca1832d",
       "grupo": "Outro/feijao_00597.jpg",
       "splits": {
         "1": "teste"
-      },
-      "md5": "cd867ac87045ffd22e742378308046da"
+      }
     },
     {
       "id": "Outro/feijao_00598.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "6bda5dc3eff37b490af4dba3c2e47712d30e78b3922e1cea162fe174a34f580d",
       "grupo": "Outro/feijao_00598.jpg",
       "splits": {
         "1": "validacao"
-      },
-      "md5": "c53b22e998b78ab63d8792f3f22a0e82"
+      }
     },
     {
       "id": "Outro/feijao_00607.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "8c0d7bde4c3a0da65e048c67c5663ba1d8296662858b9189cf16f6f09d76742c",
       "grupo": "Outro/feijao_00607.jpg",
       "splits": {
         "1": "teste"
-      },
-      "md5": "d9ad3a96d98c70a019cf162011983cab"
+      }
     },
     {
       "id": "Outro/feijao_00621.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "841e32ddf89267230414701def57bb2588202891bb5f93601bcef13feb82bf22",
       "grupo": "Outro/feijao_00621.jpg",
       "splits": {
         "1": "validacao"
-      },
-      "md5": "2ac96acd7a405f9e06fea1fa4bde9000"
+      }
     },
     {
       "id": "Outro/feijao_00654.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "7a605450cb98653e3eaed99ef5b969485f49b38fb57cfa9cd0f749039bef634f",
       "grupo": "Outro/feijao_00654.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "fed72cf774585aad3cde2c46a5b5e9a5"
+      }
     },
     {
       "id": "Outro/feijao_00698.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "8ea5db7bb8515e932c68e6bb77060f2833e5b640f3ad521bb93e80c10b755226",
       "grupo": "Outro/feijao_00698.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "5c44786899871452278667d9e4f6bc4d"
+      }
     },
     {
       "id": "Outro/feijao_00705.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "62ea6c0f1144b394c16cb7b45202ec21ad0a636361dd34e0df59dcbc4e819b13",
       "grupo": "Outro/feijao_00705.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "0190453bb74a325f74d7340322fd989e"
+      }
     },
     {
       "id": "Outro/feijao_00725.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "84f851acee121f36e79b23a461a891c5277a4d56df05bb2f09bf58df4baf09ce",
       "grupo": "Outro/feijao_00725.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "9442c89ce1b9d6d19b56fb1c4e875505"
+      }
     },
     {
       "id": "Outro/feijao_00745.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "f0d136a047bbdb486e10d3e83f54bb305c8dd8c7c5bb52fdd61f46174f7f0870",
       "grupo": "Outro/feijao_00745.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "fbce0bba79e8c40102e18b43d7b10ff9"
+      }
     },
     {
       "id": "Outro/feijao_00746.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "dec405895986c3b4aa6407492ca24e8dcb20dc52c210e59df574089cfbffcc50",
       "grupo": "Outro/feijao_00746.jpg",
       "splits": {
         "1": "teste"
-      },
-      "md5": "682309ce20c4eb360bd22f7c997968d2"
+      }
     },
     {
       "id": "Outro/feijao_00754.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "5fa2bb0d6789c8c25f1a4dff7f1a853284d398a72eccbf1af59bf88408ec1513",
       "grupo": "Outro/feijao_00754.jpg",
       "splits": {
         "1": "teste"
-      },
-      "md5": "c8740082c78afbc424c927803bc3de34"
+      }
     },
     {
       "id": "Outro/feijao_00758.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "00c419ea228f5123a25aeb1ecdc31946bc27f06c03d68919a003862a99e37eb8",
       "grupo": "Outro/feijao_00758.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "352659cd7ce80a25225ba645087fe452"
+      }
     },
     {
       "id": "Outro/feijao_00784.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "240c41792273dfd9f0dc0f212d359fa66276fb6b86ab54c5eba77edf0cd9f01d",
       "grupo": "Outro/feijao_00784.jpg",
       "splits": {
         "1": "validacao"
-      },
-      "md5": "6171a7b7e1bbd9e274340f4be7f218ba"
+      }
     },
     {
       "id": "Outro/feijao_00785.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "930996930b7a8790f0044cee5a454fb9a1c337a1cac919e14062c509993cc170",
       "grupo": "Outro/feijao_00785.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "c604d2dae3911fe11c506f3af0d4937c"
+      }
     },
     {
       "id": "Outro/feijao_00796.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "2fa25e4acdbbf3d7b0721d1fdb5b2e684014641fe9bce13746fadced647f20a8",
       "grupo": "Outro/feijao_00796.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "6beffdca3a2bd979b883be355281a9f5"
+      }
     },
     {
       "id": "Outro/feijao_00812.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "10525717be63a0e2068e26ff47140dbed2a5d148302c0e29ed63c89281b93155",
       "grupo": "Outro/feijao_00812.jpg",
       "splits": {
         "1": "holdout"
-      },
-      "md5": "ca1b658e03b495319730481b3260936d"
+      }
     },
     {
       "id": "Outro/feijao_00820.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "f79a5311b7f0e36b8abaa1de96d11f44a2f784ea1ebf53049f184f2b55208a93",
       "grupo": "Outro/feijao_00820.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "d97efddb5d6a121a96b10865fc0a0fc6"
+      }
     },
     {
       "id": "Outro/feijao_00827.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "ac7a8c185afa8e7e8c66f78757de1ad14ef78979838e45429b67c663cc13b300",
       "grupo": "Outro/feijao_00827.jpg",
       "splits": {
         "1": "validacao"
-      },
-      "md5": "552fad8a7c4fad22750ba2fba5d24e12"
+      }
     },
     {
       "id": "Outro/feijao_00861.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "6e23c6b0d02d0a70c90177d19b7ef5bf9e772b7480229913fd1fd1f590438491",
       "grupo": "Outro/feijao_00861.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "52a32c92c8933e3f2168eea94bd4e266"
+      }
     },
     {
       "id": "Outro/feijao_00869.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "1292a0abf1abf394f0e891b9e5141c5c8d28cef2ac0c17a3b26e401ab33ea9a4",
       "grupo": "Outro/feijao_00869.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "9b9a9325948712cbd22e1fe38be53b05"
+      }
     },
     {
       "id": "Outro/feijao_00921.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "1b9f91412fb14e5821fc5e659a93c89d6fb83a376173ba5b9d324c31569b89c6",
       "grupo": "Outro/feijao_00921.jpg",
       "splits": {
         "1": "holdout"
-      },
-      "md5": "ee480d3d53cabc6f316fdee82c6417c3"
+      }
     },
     {
       "id": "Outro/feijao_00924.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "6867b04843313068d2cf5ac6fb8bf840fb64d9a8763bf4378dd7a8db4a1b8fff",
       "grupo": "Outro/feijao_00924.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "8fe4239ec27a9c73f2a487b0e47ee1de"
+      }
     },
     {
       "id": "Outro/feijao_00934.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "99c2b2528e6c8004a1ff3d7b2ea5f1b0dc0ae1ae6c2cb8769d387ac51742c6ef",
       "grupo": "Outro/feijao_00934.jpg",
       "splits": {
         "1": "holdout"
-      },
-      "md5": "99bacbd8e703e0f92350d2a7f6d76f8b"
+      }
     },
     {
       "id": "Outro/feijao_00935.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "8af0fe8391c00916d3ca0f1d3461b53fd7343f1287b3c634d216c548df226ff6",
       "grupo": "Outro/feijao_00935.jpg",
       "splits": {
         "1": "validacao"
-      },
-      "md5": "6aa21c248a4a112a17486a4162a2bb1a"
+      }
     },
     {
       "id": "Outro/feijao_00947.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "c94d82f85814a23942fff2ab9484b7b276f58133693ba4864ddcafa4ab58916f",
       "grupo": "Outro/feijao_00947.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "21df2d1ffce69b35a4a51115fef7f8bc"
+      }
     },
     {
       "id": "Outro/feijao_00980.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "44925eac04d9067ced80bd1c3ce685bf8f465cb5cd16639e7a112d4b176afc0e",
       "grupo": "Outro/feijao_00980.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "ac2ee70689c5c0361fcabaf4bec316b7"
+      }
     },
     {
       "id": "Outro/feijao_00990.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "89e8d4a99732e0bbcc2f987f23a1c6b7a8e2d1e08eec35950b8986050f2cae3f",
       "grupo": "Outro/feijao_00990.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "f5b8ec349ee0690b805a140e899830c1"
+      }
     },
     {
       "id": "Outro/feijao_00997.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "a443a4779fca816558d8cb561cc11db57a2e8d0ca386462b3c7829edb3069106",
       "grupo": "Outro/feijao_00997.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "32338ee6322e1f582fe55d0d0f774831"
+      }
     },
     {
       "id": "Outro/feijao_00998.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "2308f0080524ec87e201bef35277f136675763ebe3283a8f569e32703c639fa0",
       "grupo": "Outro/feijao_00998.jpg",
       "splits": {
         "1": "holdout"
-      },
-      "md5": "8e6b4446c3c97abce0d75666ff183eaa"
+      }
     },
     {
       "id": "Outro/flor_00016.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "c9852ea1692ae96e15b401d272460d9f7d70159c8a160a6a2364f64f2c82ca7a",
       "grupo": "Outro/flor_00016.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "b1352086268a1f0a64c66ce1b1569c09"
+      }
     },
     {
       "id": "Outro/flor_00026.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "85855c47f2686573306a4dd5d4a64e03a5452f8ca3d17e4df0b777d8f6509df3",
       "grupo": "Outro/flor_00026.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "5ef44aca49901081b8038a23919cc894"
+      }
     },
     {
       "id": "Outro/flor_00042.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "997425206f5c1451e79a236460bcbba36007e7f3de0296d072d8924a974d5372",
       "grupo": "Outro/flor_00042.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "af106c16d0dc2818247f02fe41129f0a"
+      }
     },
     {
       "id": "Outro/flor_00058.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "17f7948346df73e2a79afc0115fa9af0d3fc10193eb11594119785c5090ec8b8",
       "grupo": "Outro/flor_00058.jpg",
       "splits": {
         "1": "validacao"
-      },
-      "md5": "441f259552e4825106b201e288c99a5e"
+      }
     },
     {
       "id": "Outro/flor_00060.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "646a2c56799668c85be6f7b14e330878b2645421cefc7c7a18bcd5a4266f5354",
       "grupo": "Outro/flor_00060.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "c4235f8569e5ce63ab0bdcaa28e3ca43"
+      }
     },
     {
       "id": "Outro/flor_00070.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "cced9205ce7d9790af65fcb05fe6b7be7de5d3c9c500809d850a561a6407fac1",
       "grupo": "Outro/flor_00070.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "c3aff1975820ee130f8a3d6137fd202c"
+      }
     },
     {
       "id": "Outro/flor_00157.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "4d8b22a42a16cee903459a93a21d5e0674b445e620d0299aac74be8158befcbf",
       "grupo": "Outro/flor_00157.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "c640a5686c1bed8152a53351fe95fabd"
+      }
     },
     {
       "id": "Outro/flor_00204.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "573d8e8cd47c6458b24704571468be21328747ac8d41af4ca7529d59e4c51a24",
       "grupo": "Outro/flor_00204.jpg",
       "splits": {
         "1": "validacao"
-      },
-      "md5": "b309b7d2cd504198c901c625f93ec1cc"
+      }
     },
     {
       "id": "Outro/flor_00224.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "8ec63b07187cce9689c95083d9d0f98dd28b32b62d8c51fe5c28fb31eb413db5",
       "grupo": "Outro/flor_00224.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "33951a8184f5055a2feae4000a2b6c5d"
+      }
     },
     {
       "id": "Outro/flor_00229.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "ab6ca7b299929c81b7fa9eabec507dfdd6cd1d154e61bbd0c8778a1054d6b668",
       "grupo": "Outro/flor_00229.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "a2b2ff1dc22e4f3bdd2c912f52ca6435"
+      }
     },
     {
       "id": "Outro/flor_00246.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "2a91250ec8e3919cc3a73672787ea5abb3d7334aa3ab1a082a76f66637ed67ff",
       "grupo": "Outro/flor_00246.jpg",
       "splits": {
         "1": "validacao"
-      },
-      "md5": "8e1daf2f9f47eb4abe7db8b4af3d28e4"
+      }
     },
     {
       "id": "Outro/flor_00275.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "9cc42bce4f2614567cbdc666b38f4252ce1f9e5c509bf0aa90b38c891d53b0e8",
       "grupo": "Outro/flor_00275.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "4b9fd0dd52df9a26076866c7163a2094"
+      }
     },
     {
       "id": "Outro/flor_00278.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "5edbba5f0408c7e57c768547e0d3c20c3b76c04c8b2163bbcb7e56a84c1d6061",
       "grupo": "Outro/flor_00278.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "7b3128f4c2c98b16a61c51dbff9e147e"
+      }
     },
     {
       "id": "Outro/flor_00285.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "29da3dd7bf325a58fb8f9f744546e938e453822c7c1def6bd5183db900cddcf9",
       "grupo": "Outro/flor_00285.jpg",
       "splits": {
         "1": "teste"
-      },
-      "md5": "5b4c9fb8d9109022c13b6d8a19402f37"
+      }
     },
     {
       "id": "Outro/flor_00315.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "971ff495eb212b43db8e4c33442b177a5cd8656e68e722a5368a6a1f811f8d85",
       "grupo": "Outro/flor_00315.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "7b93dbf8b976146d9abd9ae256668cb6"
+      }
     },
     {
       "id": "Outro/flor_00364.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "3864e93e90bd1b1422d4c625aa2a5384ce8e48127fa1b41166966fac12b5c65c",
       "grupo": "Outro/flor_00364.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "362caf059474ce29c032e830452388ff"
+      }
     },
     {
       "id": "Outro/flor_00375.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "b4f7fe4646ea4e2bb47cf38a0cf8837919913b23118428dcefcf7549722cf1d6",
       "grupo": "Outro/flor_00375.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "6fc43bf261182070eb5cd6c5e7073c35"
+      }
     },
     {
       "id": "Outro/flor_00389.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "ebefe2d947ecac1fadd51f7cac0c8b3cb93f89fb66814101c0c920923e633b48",
       "grupo": "Outro/flor_00389.jpg",
       "splits": {
         "1": "teste"
-      },
-      "md5": "aca007a75a098e8e63c6d11b0fb265af"
+      }
     },
     {
       "id": "Outro/flor_00470.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "13000811a28dce02172f2e44c69926e28e79cc24de1199d35548c2024e10dec0",
       "grupo": "Outro/flor_00470.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "e47c25ada68bbf0dfe48f75ce8c47e6c"
+      }
     },
     {
       "id": "Outro/flor_00478.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "743ad19bbe612f80faf977dafc707fb9c84668e75f406d05607f2127e2ea4a40",
       "grupo": "Outro/flor_00478.jpg",
       "splits": {
         "1": "validacao"
-      },
-      "md5": "ff1277fbda2ed3f409ca56233e6e19ac"
+      }
     },
     {
       "id": "Outro/flor_00540.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "29a8e146bf61ae846476abbd5ded9fe0bdcde0278332325cf41336bb8702e529",
       "grupo": "Outro/flor_00540.jpg",
       "splits": {
         "1": "holdout"
-      },
-      "md5": "385359727a7bfdd0910e6a8bf1f5d548"
+      }
     },
     {
       "id": "Outro/flor_00548.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "00207849196cc52f2506f913d7bbaab1330184d7685512c76e419103b75540c2",
       "grupo": "Outro/flor_00548.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "948832c13936488b9eb9822b9d413692"
+      }
     },
     {
       "id": "Outro/flor_00570.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "964026f9b1a1fc66a2b189be258b7c76901e2de2763d3d38639937b2580fd75f",
       "grupo": "Outro/flor_00570.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "4b1a3d0792a8905e2d4b3ae9b659060b"
+      }
     },
     {
       "id": "Outro/flor_00572.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "78d03f86114a75490ed40d81e983725b55084320383483b716252f04be4cf7c9",
       "grupo": "Outro/flor_00572.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "c15046da57463e3842dcef872cfa3f23"
+      }
     },
     {
       "id": "Outro/flor_00587.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "0b6a23853f614f25f2e4ed221d486aed30e42bbfbc39d757cbd7c163e6241fb5",
       "grupo": "Outro/flor_00587.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "8e70007353374be7c4c7a1d65386b35d"
+      }
     },
     {
       "id": "Outro/flor_00600.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "9b37c115fae734d017984a2863cb87b39cb8720066b9e0d42da420e1c8ad86cd",
       "grupo": "Outro/flor_00600.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "8fe5a3a40a225772f3d7b6b518ebfbcd"
+      }
     },
     {
       "id": "Outro/flor_00606.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "c03ca8a95ed5e73f9a6eded006f546d03853a6a09775902cf8c7977faa0e6f1e",
       "grupo": "Outro/flor_00606.jpg",
       "splits": {
         "1": "validacao"
-      },
-      "md5": "1976868b4a9ef5efecc312abe81c97cc"
+      }
     },
     {
       "id": "Outro/flor_00610.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "6ddaf3cd0fa9255f29a5d42f902fcdbb899fde422e4d22f2f0017097c014ef2f",
       "grupo": "Outro/flor_00610.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "1408e1129df42f578ed5261dc69e6081"
+      }
     },
     {
       "id": "Outro/flor_00628.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "97db7794187f16ca45e32414a3a0efd4e174e54bb4aab98195dd5c52f216fc93",
       "grupo": "Outro/flor_00628.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "d95e0b2bbeccdec48c5c9125291be440"
+      }
     },
     {
       "id": "Outro/flor_00633.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "8e76a0ed96535ef84c2d552f604e8cd3a0d1a2d3a69e0861a53019ee42595d81",
       "grupo": "Outro/flor_00633.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "de4b68f16c416b0475af9702ed29185c"
+      }
     },
     {
       "id": "Outro/flor_00653.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "f82fc0f2a78ab5fd78ee9894957574d1e61f7a2082595f7fe03f70eeaded7eeb",
       "grupo": "Outro/flor_00653.jpg",
       "splits": {
         "1": "validacao"
-      },
-      "md5": "e6d3fda0d61387fc2e3f88d5e2f73bdc"
+      }
     },
     {
       "id": "Outro/flor_00661.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "2f8f84388df0c41bb6b608c35ec85080285fcc2e8a45d471c48d9438b959e9cb",
       "grupo": "Outro/flor_00661.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "ab6bab9005133bda4465862e57487f9c"
+      }
     },
     {
       "id": "Outro/flor_00680.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "e5c1dbbf843f22329bf2088fc6a71465e02a9ebb40adeac5fcf7230ade055556",
       "grupo": "Outro/flor_00680.jpg",
       "splits": {
         "1": "teste"
-      },
-      "md5": "77aebb84e4ac449e9fa98070e72fdd50"
+      }
     },
     {
       "id": "Outro/flor_00750.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "1a18052e5241d7d7589ebf98911b333798dc8132fbd6064e3b1fcc34b0f5aef2",
       "grupo": "Outro/flor_00750.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "986f71c124043554509d0e61e0003dfe"
+      }
     },
     {
       "id": "Outro/flor_00796.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "0e07b4505d540e08e7dfc2968b7bc13c68842e2991be51179995c0e9602b4c75",
       "grupo": "Outro/flor_00796.jpg",
       "splits": {
         "1": "validacao"
-      },
-      "md5": "a1dc624bb126b41f74110b099feade41"
+      }
     },
     {
       "id": "Outro/flor_00810.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "53a722e469d23980aa68450929d020db1c4bdd1989c1ce13d7ba5e8407bc24d9",
       "grupo": "Outro/flor_00810.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "07067bb7ffa6096a9d931b9024bd7e19"
+      }
     },
     {
       "id": "Outro/flor_00830.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "27a8fbc78b6416b472a31b06aefaa1f85033621efd6ddc1ceed6433e16082347",
       "grupo": "Outro/flor_00830.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "72971ded70cbc57ec983bdfd795129f4"
+      }
     },
     {
       "id": "Outro/flor_00832.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "b6916580e6672b5ed56b770f4cb6fd11e39272db3ca45569d2d5d9b5b56aac31",
       "grupo": "Outro/flor_00832.jpg",
       "splits": {
         "1": "teste"
-      },
-      "md5": "8e6c18cdf3cb159b613d54eed4bcc04e"
+      }
     },
     {
       "id": "Outro/flor_00839.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "1091e2f0c4688043069f4cbfdbe280a0273b41b7f0deb58a8e90c542ec1bf5ff",
       "grupo": "Outro/flor_00839.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "fe0dc4a84d8f69b306168b5a7393a674"
+      }
     },
     {
       "id": "Outro/flor_00869.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "5adcb38cdb9f617c129be1e21a3a12540dd6cae998a272ec8418f9e54279ece0",
       "grupo": "Outro/flor_00869.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "5ae3eccbee27fd53e683ba354b117df1"
+      }
     },
     {
       "id": "Outro/flor_00878.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "6f62cfdf7a48db33b5a29f60f26dbc72f4d5dfe3fce8d283eb0c3dc15d2f4b91",
       "grupo": "Outro/flor_00878.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "006c5d4053d7fab85cb05c9019160867"
+      }
     },
     {
       "id": "Outro/flor_00920.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "e71804071eaa7f924bca24ad3c374ebedeb5168956e52cc44cc02b9da7e624d8",
       "grupo": "Outro/flor_00920.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "d70da28d7c215a9ac71b83f112e7dcfb"
+      }
     },
     {
       "id": "Outro/flor_00923.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "a4feacb3d21c7296056f8ff5693b7384f957f27eaef9df487d91eee91bd89df2",
       "grupo": "Outro/flor_00923.jpg",
       "splits": {
         "1": "teste"
-      },
-      "md5": "464a6e4f536cb7bc305d02c93d331be0"
+      }
     },
     {
       "id": "Outro/flor_00924.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "420ec08f221e48048129216a3eeec938cca415604551f6dfb7bc8a65ae619cd5",
       "grupo": "Outro/flor_00924.jpg",
       "splits": {
         "1": "teste"
-      },
-      "md5": "4516fc99d088ae1dec37ad8c1daaad37"
+      }
     },
     {
       "id": "Outro/flor_00929.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "cf77d1ac18da26c6d4994e19adf1db8a47f80f6bcde9ce6153da77cd40ccfe61",
       "grupo": "Outro/flor_00929.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "89e34a270e40161393dbcefb43fad29e"
+      }
     },
     {
       "id": "Outro/flor_00950.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "a43eece4a9ea4ea6d98619bc510d91609d1a26a2b00e373e17438d2ec2a4644d",
       "grupo": "Outro/flor_00950.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "fd6182d85079c46e201ef1408c8e00d4"
+      }
     },
     {
       "id": "Outro/flor_00971.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "d88c31d26ac1ffcc919249003438c3ba46480f00a8d90e80b347417bb47b0e34",
       "grupo": "Outro/flor_00971.jpg",
       "splits": {
         "1": "teste"
-      },
-      "md5": "ffaef78a5942c0d6e45acba646b2fdbc"
+      }
     },
     {
       "id": "Outro/flor_00974.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "326558a1707486600467dd487ae20bb2a1cb81430c23170c0b5538fc317e3eb0",
       "grupo": "Outro/flor_00974.jpg",
       "splits": {
         "1": "validacao"
-      },
-      "md5": "e73eb0ce1a200d0e323f5b41861e2e20"
+      }
     },
     {
       "id": "Outro/flor_00985.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "ca60bd48a660c5c139a511317dbbba2b5b9ef133e8f0f802bb2ac27750c9c03c",
       "grupo": "Outro/flor_00985.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "a6261badfac7adb7d2001b5174b081b3"
+      }
     },
     {
       "id": "Outro/flor_00991.jpg",
       "classe": "outro",
-      "sha256": null,
+      "sha256": "f6bfe1cdf432966de644285fb098934babbfc1e1258dfbc086a4b09c98d884ab",
       "grupo": "Outro/flor_00991.jpg",
       "splits": {
         "1": "treino"
-      },
-      "md5": "50e6f44256482a3077e2f0a88708724e"
+      }
     }
   ],
   "proveniencia": {
     "splits_originais_sha256": "8e69c20751746722221e56e79d90bc19cd027964624a1b23b77b016d165f5710",
     "seed_treino": 1,
     "seed_reserva": 2026,
-    "checkpoint_sha256": "385083d14e04fb23a4bfde46737eae4e06d5f4e9ff731ee36ba5779f946c7d8e"
+    "checkpoint_sha256": "f6bfe1cdf432966de644285fb098934babbfc1e1258dfbc086a4b09c98d884ab"
   }
 }

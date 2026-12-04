@@ -295,7 +295,7 @@ class PassagemFonte(unittest.TestCase):
 
     def test_erro_formato_na_geracao_preserva_acertos_de_recuperacao(self):
         pergunta = self.pergunta["pergunta"]
-        ambito = rag.Ambito(tema="viticultura", seguimento=False, usa_imagem=False, consulta=pergunta)
+        ambito = rag.Ambito(tema="viticultura", seguimento=False, consulta=pergunta)
         passagem = {"doc": "D02", "pagina": 6, "texto": self.texto, "similaridade": 0.9,
                     "titulo": "Ensaio", "data": "2020", "contexto": ""}
         json_incompleto = '{"resposta": ['
@@ -915,12 +915,12 @@ class PercursosAvaliacao(unittest.TestCase):
         visual = Visual(motor="CNN", estado="ok", classe="esca", confianca=0.8)
         mensagens = rag.mensagens_resposta(carregar_config("llm_cnn"), "Que sinais vês?", [],
                                           visual, Image.new("RGB", (8, 8)), {})
-        self.assertIn("Não recebes a fotografia", mensagens[0].content)
+        self.assertIn("Não recebes a fotografia", mensagens[-1].content)
         self.assertIn('"sinais_observados": null', mensagens[-1].content)
         self.assertIsInstance(mensagens[-1].content, str)
 
     def test_regra_documental_fica_identificada_sem_se_fazer_passar_por_pesquisa(self):
-        ambito = rag.Ambito(tema="viticultura", seguimento=False, usa_imagem=False, consulta="Edital 2/2025")
+        ambito = rag.Ambito(tema="viticultura", seguimento=False, consulta="Edital 2/2025")
         with patch.object(rag, "decidir_ambito", return_value=ambito), patch.object(rag, "recuperar") as pesquisar:
             r = rag.responder("Segundo o Edital 2/2025, que medidas se aplicam à vinha?", "llm_cnn_rag", registar=True)
         self.assertEqual(r.motivo, "documento_ausente")

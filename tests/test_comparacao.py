@@ -15,7 +15,7 @@ from src.imagem import Visual
 CONDICOES = ("llm_cnn", "llm_rag_sem_limiar", "llm_cnn_rag")
 MODOS = (*CONDICOES, "vlm", "vlm_rag")
 PERGUNTA = "Por onde pode entrar o fungo associado à eutipiose?"
-AMBITO = rag.Ambito(tema="viticultura", seguimento=False, usa_imagem=False, consulta=PERGUNTA)
+AMBITO = rag.Ambito(tema="viticultura", seguimento=False, consulta=PERGUNTA)
 PASSAGEM = {
     "id": "ensaio:6", "doc": "D02", "pagina": 6, "titulo": "Documento de ensaio",
     "data": "2020", "entidade": "Ensaio", "contexto": "Portugal",
@@ -88,7 +88,6 @@ class ComparacaoGeracao(unittest.TestCase):
                     patch.object(rag, "decidir_ambito", return_value=AMBITO), \
                     patch.object(rag, "recuperar", return_value=[PASSAGEM]), \
                     patch.object(rag, "gerar_partes", side_effect=tentativas) as gerar, \
-                    patch.object(rag, "verificar_adequacao", return_value=True), \
                     patch.object(rag, "confirmar_suporte", side_effect=[False, True]):
                 resposta = rag.responder(PERGUNTA, modo, config=config)
             self.assertEqual(resposta.estado, "resposta")
@@ -122,7 +121,7 @@ class ComparacaoGeracao(unittest.TestCase):
             motor = "VLM" if config.gerador == "vlm" else "CNN"
             visual = Visual(motor=motor, estado="ok", classe="esca", confianca=0.8)
             with self.subTest(modo=modo), \
-                    patch.object(rag, "decidir_ambito", return_value=AMBITO.model_copy(update={"usa_imagem": True})), \
+                    patch.object(rag, "decidir_ambito", return_value=AMBITO.model_copy(update={"tema": "imagem"})), \
                     patch.object(rag, "analisar_cnn", return_value=visual), \
                     patch.object(rag, "analisar_vlm", return_value=visual), \
                     patch.object(rag, "recuperar", return_value=[PASSAGEM]), \
@@ -161,7 +160,7 @@ class ComparacaoGeracao(unittest.TestCase):
                                                    {1: PASSAGEM} if config.rag else {})
                 conteudo = mensagens[-1].content
                 texto = conteudo[0]["text"] if isinstance(conteudo, list) else conteudo
-                pedidos.append(texto.split("\n\nPassagens de referência:")[0])
+                pedidos.append(texto.split("\n\n", 1)[0])
             self.assertEqual(pedidos[0], pedidos[1])
             self.assertIn("Folha com manchas.", pedidos[0])
 
@@ -169,7 +168,7 @@ class ComparacaoGeracao(unittest.TestCase):
         imagem = Image.new("RGB", (8, 8), "green")
         visual = Visual(motor="VLM", estado="ok", classe="esca", confianca=0.8)
         completa = ([rag.Parte("Uma resposta de ensaio.", [1])], "")
-        with patch.object(rag, "decidir_ambito", return_value=AMBITO.model_copy(update={"usa_imagem": True})), \
+        with patch.object(rag, "decidir_ambito", return_value=AMBITO.model_copy(update={"tema": "imagem"})), \
                 patch.object(rag, "analisar_vlm", return_value=visual), \
                 patch.object(rag, "recuperar", return_value=[PASSAGEM]), \
                 patch.object(rag, "gerar_partes", side_effect=[([], "incompleta"), completa, completa]) as gerar, \

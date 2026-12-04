@@ -1,12 +1,16 @@
 """Respostas completas e reparação limitada sem inventar citações."""
+import json
 import unittest
 from unittest.mock import patch
 
 from estudo.config import carregar_config
-from src.rag import Ambito, GeracaoDocumental, Parte, Resposta, decidir_ambito, gerar_partes, responder
+from src.rag import (
+    Ambito, GeracaoDocumental, Parte, Resposta, Verificacao, confirmar_suporte,
+    gerar_partes, mensagens_resposta, responder,
+)
 
 
-AMBITO = Ambito(tema="viticultura", seguimento=False, usa_imagem=False, consulta="Quais são as doenças da videira?")
+AMBITO = Ambito(tema="viticultura", seguimento=False, consulta="Quais são as doenças da videira?")
 PASSAGEM = {
     "id": "D01:1:1", "doc": "D01", "pagina": 1, "data": "2020", "contexto": "Portugal",
     "titulo": "Documento de ensaio", "entidade": "Ensaio", "url": "https://example.org/ensaio.pdf",
@@ -47,16 +51,38 @@ class RespostasTest(unittest.TestCase):
                 self.assertEqual(partes, [])
                 self.assertEqual(motivo, esperado)
 
-    def test_afirmacoes_agrupadas_tem_a_mesma_validacao_em_todos_os_modos(self):
+    def test_abreviaturas_e_titulos_sao_preservados_em_todos_os_modos(self):
         for modo in ("llm_cnn", "llm_rag_sem_limiar", "llm_cnn_rag", "vlm", "vlm_rag"):
             config = carregar_config(modo)
             fontes = {1: PASSAGEM} if config.rag else {}
-            for segunda in ("30 por cento têm manchas.", "**As manchas são negras.**"):
-                parte = Parte(f"Primeira afirmação. {segunda}", [1] if config.rag else [0])
-                with self.subTest(modo=modo, segunda=segunda), patch(
-                    "src.rag.conversar", return_value=GeracaoDocumental(resposta=[parte]),
-                ):
-                    self.assertEqual(gerar_partes(config, [], fontes, None), ([], "afirmacoes_agrupadas"))
+            texto = "O manual «Manejo integrado das doenças da videira» inclui a Fig. 2."
+            parte = Parte(texto, [1] if config.rag else [0])
+            with self.subTest(modo=modo), patch(
+                "src.rag.conversar", return_value=GeracaoDocumental(resposta=[parte]),
+            ):
+                self.assertEqual(gerar_partes(config, [], fontes, None), ([Parte(texto, [1] if config.rag else [])], ""))
+
+    def test_endereco_sem_rag_e_tratado_como_texto(self):
+        texto = "O site indicado é https://example.org."
+        geracao = GeracaoDocumental(resposta=[Parte(texto, [0])])
+        with patch("src.rag.conversar", return_value=geracao):
+            self.assertEqual(gerar_partes(carregar_config("llm_cnn"), [], {}, None), ([Parte(texto, [])], ""))
+            self.assertEqual(gerar_partes(carregar_config("llm_cnn_rag"), [], {1: PASSAGEM}, None), ([], "formato"))
+
+    def test_equivalencias_numericas_chegam_a_verificacao_documental(self):
+        fonte = {**PASSAGEM, "texto": "O intervalo é de 48 horas."}
+        config = carregar_config("llm_cnn_rag")
+        for dias, suportada in ((2, True), (3, False)):
+            partes = [Parte(f"O intervalo é de {dias} dias.", [1])]
+            with self.subTest(dias=dias), patch(
+                "src.rag.conversar", return_value=Verificacao(suportada=suportada),
+            ) as verificar:
+                resultado = confirmar_suporte(config, "Qual é o intervalo?", "", partes, {1: fonte}, None)
+            verificar.assert_called_once()
+            self.assertEqual(resultado, suportada)
+            associacao, = json.loads(verificar.call_args.args[1][-1].content)["afirmacoes"]
+            self.assertIn(f"{dias * 24} horas", associacao["afirmacao"])
+            self.assertIn("48 horas", associacao["excertos_citados"][0]["excerto"])
 
     def test_abreviatura_de_pagina_nao_divide_afirmacao(self):
         config = carregar_config("llm_cnn_rag")
@@ -105,7 +131,7 @@ class RespostasTest(unittest.TestCase):
     def test_resposta_incompleta_e_reparada_uma_vez(self):
         with patch("src.rag.decidir_ambito", return_value=AMBITO), patch("src.rag.gerar_partes", side_effect=[
             ([], "incompleta"), ([Parte("Exemplos completos de ensaio.", [])], ""),
-        ]) as gerar, patch("src.rag.verificar_adequacao", return_value=True):
+        ]) as gerar:
             resposta = responder("Quais são as doenças?", "llm_cnn")
         self.assertEqual(resposta.estado, "resposta")
         self.assertEqual(resposta.texto, "Exemplos completos de ensaio.")
@@ -132,14 +158,30 @@ class RespostasTest(unittest.TestCase):
         self.assertEqual(resposta.fontes[0]["doc"], "D01")
         verificar.assert_called_once()
 
-    def test_reparacao_inadequada_nao_e_publicada(self):
-        with patch("src.rag.decidir_ambito", return_value=AMBITO), patch("src.rag.gerar_partes", side_effect=[
-            ([], "incompleta"), ([Parte("Lista incoerente de ensaio.", [])], ""),
-        ]), patch("src.rag.verificar_adequacao", return_value=False):
-            resposta = responder("Quais são as doenças?", "llm_cnn")
-        self.assertEqual(resposta.estado, "recusa")
-        self.assertEqual(resposta.motivo, "resposta_inadequada")
-        self.assertNotIn("Lista incoerente", resposta.texto)
+    def test_pergunta_textual_igual_a_consulta_e_enviada_uma_vez(self):
+        pergunta = "Quando ocorre a vindima?"
+        mensagens = mensagens_resposta(carregar_config("llm_cnn"), pergunta, [], None, None, {},
+                                       consulta=pergunta)
+        self.assertEqual(mensagens[-1].content.count(pergunta), 1)
+        self.assertNotIn("A CNN fornece", mensagens[0].content)
+
+    def test_mencao_incidental_a_um_ato_ausente_nao_bloqueia_pesquisa(self):
+        pergunta = "Quando se poda a vinha? Mencionei a Circular 999/2025 noutro assunto."
+        ambito = AMBITO.model_copy(update={"consulta": "Quando se poda a vinha?", "correcao": "Circular 999/2025"})
+        with patch("src.rag.conversar", return_value=ambito), \
+                patch("src.rag.recuperar", return_value=[]) as pesquisa:
+            resposta = responder(pergunta, "llm_cnn_rag")
+        pesquisa.assert_called_once()
+        self.assertEqual(resposta.motivo, "similaridade")
+
+    def test_interacao_social_responde_sem_geracao_tecnica(self):
+        ambito = Ambito(tema="social", seguimento=False, consulta="")
+        with patch("src.rag.conversar", return_value=ambito) as modelo, \
+                patch("src.rag.recuperar") as pesquisa:
+            resposta = responder("O chat funciona?", "llm_cnn_rag")
+        modelo.assert_called_once()
+        pesquisa.assert_not_called()
+        self.assertEqual((resposta.estado, resposta.texto), ("social", "Ao dispor."))
 
     def test_pergunta_autonoma_nao_reutiliza_resposta_visual_anterior(self):
         anterior = {"pergunta": "Que doença tem esta folha?", "modo": "vlm", "resposta": Resposta(
@@ -152,13 +194,29 @@ class RespostasTest(unittest.TestCase):
         self.assertEqual(len(gerar.call_args.args[1]), 2)
 
     def test_pergunta_geral_nao_passa_a_seguimento_por_existir_historico(self):
-        historico = [{"pergunta": "Que doença tem esta folha?", "resposta": Resposta(
-            estado="resposta", texto="Uma hipótese anterior.",
+        historico = [{"pergunta": "Que doença tem esta folha?", "modo": "vlm_rag", "resposta": Resposta(
+            estado="resposta", texto="Hipótese anterior de esca.",
         ).model_dump()}]
-        with patch("src.rag.conversar", return_value=AMBITO) as modelo:
-            resultado = decidir_ambito(carregar_config("llm_cnn"), "Quais são as diferentes doenças na viticultura?", historico, False, None)
-        self.assertFalse(resultado.seguimento)
-        modelo.assert_called_once()
+        casos = (
+            ("Como posso reconhecer sintomas de míldio nas folhas da videira?", False),
+            ("Que sinais nas folhas são típicos do oídio?", True),
+        )
+        for pergunta, falso_seguimento in casos:
+            ambito = AMBITO.model_copy(update={"consulta": pergunta, "seguimento": falso_seguimento})
+            decisoes = [ambito]
+            if falso_seguimento:
+                decisoes.append(ambito.model_copy(update={"tema": "imagem"}))
+            partes = [Parte("Descrição dos sinais de ensaio.", [1])]
+            with self.subTest(pergunta=pergunta), patch("src.rag.conversar", side_effect=decisoes) as modelo, \
+                    patch("src.rag.recuperar", return_value=[PASSAGEM]) as pesquisa, \
+                    patch("src.rag.gerar_partes", return_value=(partes, "")) as gerar, \
+                    patch("src.rag.confirmar_suporte", return_value=True):
+                resultado = responder(pergunta, "llm_cnn_rag", historico)
+            self.assertEqual(resultado.estado, "resposta")
+            pedidos = [json.loads(c.args[1][-1].content) for c in modelo.call_args_list]
+            self.assertEqual([len(p["turnos_anteriores"]) for p in pedidos], [0, 1] if falso_seguimento else [0])
+            self.assertEqual(pesquisa.call_args.args[1], pergunta)
+            self.assertEqual(len(gerar.call_args.args[1]), 2)
 
 
 if __name__ == "__main__":

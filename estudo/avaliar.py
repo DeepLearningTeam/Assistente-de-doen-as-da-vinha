@@ -229,9 +229,8 @@ def mostrar_dados():
     print(f"Fontes condicionais cuja confirmação deve ser registada pelo grupo: {', '.join(condicionais)}")
     recusas = [p for p in perguntas if p["expected_action"] == "recusar"]
     disponiveis = atos_mencionados("\n".join(f["titulo"] for f in fontes.values()))
-    abrangidas = [p["id"] for p in recusas if atos_mencionados(p["pergunta"]) - disponiveis]
-    print(f"Recusas abrangidas pela regra de atos ausentes: {len(abrangidas)}/{len(recusas)} {abrangidas}.")
-    print("Cobertura estática da regra de metadados; não são recusas observadas nem uma medida de recuperação.")
+    mencoes_ausentes = [p["id"] for p in recusas if atos_mencionados(p["pergunta"]) - disponiveis]
+    print(f"Perguntas de recusa que mencionam atos ausentes: {len(mencoes_ausentes)}/{len(recusas)} {mencoes_ausentes}.")
     print(f"Tipos das perguntas de recusa: {dict(Counter(p['tipo'] for p in recusas))}")
     manifesto = ler_json(FICHEIRO_SPLITS)
     for seed in manifesto["seeds"]:

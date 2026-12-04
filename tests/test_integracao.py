@@ -48,7 +48,7 @@ class RerankerEnsaio:
 def modelo_ensaio(config, mensagens, esquema, **kwargs):
     if esquema is rag.Ambito:
         pedido = json.loads(mensagens[-1].content)
-        return rag.Ambito(tema="viticultura", seguimento=False, usa_imagem=False,
+        return rag.Ambito(tema="viticultura", seguimento=False,
                           consulta=pedido["mensagem"])
     if esquema is rag.GeracaoDocumental:
         texto = "O fungo pode entrar por feridas de poda."
