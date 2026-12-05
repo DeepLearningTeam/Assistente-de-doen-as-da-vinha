@@ -159,4 +159,4 @@ Os CSV e a figura ficam em `estudo/execucoes/<execucao>/analise/`. O ECE mantém
 
 ## Testes do estudo
 
-Os testes do estudo estão em `tests/`, junto dos da aplicação. Para executar a suite completa, seguir as [verificações funcionais](../README.md#33-abrir-a-interface).
+Os testes do estudo estão em `tests/`, junto dos da aplicação. Para executar a suite completa, seguir as [verificações funcionais](../README.md#verificações-funcionais).
