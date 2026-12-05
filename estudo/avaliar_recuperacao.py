@@ -2,7 +2,6 @@ import argparse
 import csv
 import json
 import re
-from collections import Counter
 from pathlib import Path
 
 from src.apoio import RAIZ, ErroProjeto
@@ -72,8 +71,6 @@ def main():
     print(f"Split: {args.split} | modo: {args.modo} | reranker: {args.reranker} | "
           f"candidatos: {config.k_candidatos} | perguntas: {len(perguntas)} | "
           f"documentos no índice: {len(indexados)}")
-    print("Estado de validação:",
-          dict(Counter(q["estado_validacao"] for q in perguntas)))
     fontes = carregar_fontes()
 
     def buscar(pergunta):

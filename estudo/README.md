@@ -138,7 +138,7 @@ Cada execução corresponde a um par fotografia/pergunta. Para resumir um conjun
 
 - **FieldVitis v2** · 555 fotografias, licença CC BY 4.0. A classe podridão-negra tem 39 imagens e o conjunto não foi recolhido especificamente em vinhas portuguesas. [Dataset e citação](https://doi.org/10.5281/zenodo.17307846)
 - **Outro** · 160 imagens de folhas de feijão, flores e animais. A proveniência está em `estudo/dados/originais/cnn/outro_fontes.csv`.
-- **Perguntas** · `estudo/dados/perguntas/perguntas.csv` contém 40 perguntas, com referência, página e indicação de validação humana. Q023 foi substituída por uma pergunta sobre as consequências da desfolha precoce, suportada por D15, página 1, mantendo 15 perguntas respondíveis e cinco de recusa em cada split. As referências bibliográficas estão em [paper/referencias.bib](paper/referencias.bib).
+- **Perguntas** · `estudo/dados/perguntas/perguntas.csv` contém 40 perguntas, com referência e página. Q023 foi substituída por uma pergunta sobre as consequências da desfolha precoce, suportada por D15, página 1, mantendo 15 perguntas respondíveis e cinco de recusa em cada split. As referências bibliográficas estão em [paper/referencias.bib](paper/referencias.bib).
 
 Consultar também os registos de integração da [CNN](integracoes/INTEGRACAO_CNN.md) e do [RAG](integracoes/INTEGRACAO_RAG.md).
 

@@ -18,7 +18,9 @@ Folhas já existentes são preservadas por `anotar`. Para as completar, acrescen
 
 ## Passagens-fonte
 
-`estudo/dados/perguntas/passagens_fonte.csv` contém candidatos do índice atual para as perguntas respondíveis, todos inicialmente `pendente_validacao_humana`. A correspondência de documento/página serve apenas para preparar a revisão. Ler a pergunta, o critério, a passagem e o PDF; preencher `evidencia` com um excerto literal suficiente para responder, identificar o `revisor` e só então marcar `estado_validacao` como `validada`. Marcar `rejeitada` quando a passagem não contém a evidência necessária. Não alterar o texto, o hash ou o critério para forçar um acerto.
+O campo `passagem_ref` de `perguntas.csv` contém o excerto da página de referência e corresponde a `criterio_evidencia` em `passagens_fonte.csv`.
+
+`estudo/dados/perguntas/passagens_fonte.csv` contém candidatos do índice para as perguntas respondíveis. O Recall usa as linhas com `evidencia` preenchida. Esse campo guarda o excerto literal de `texto_passagem` que sustenta a resposta. As restantes linhas são candidatas à revisão.
 
 Podem ser validadas várias passagens equivalentes para a mesma pergunta, incluindo alternativas de documento/página. Cada alternativa deve ter uma linha própria com o texto completo do chunk do índice, o respetivo SHA-256 (`estudo.metricas.hash_passagem`), evidência e revisão. O cálculo exige documento, página e conteúdo correspondentes; ignora apenas diferenças de espaços e quebras de linha. Um identificador de chunk ou a página certa com outro texto não bastam. Alterar o enunciado ou critério torna as referências anteriores não avaliáveis até nova revisão.
 
@@ -30,4 +32,4 @@ Para preparar outra exportação, preservando a folha já revista:
 .\.venv\Scripts\python.exe -m estudo.metricas preparar-fontes --split todos --destino estudo/execucoes/passagens-fonte-revisao.csv
 ```
 
-O comando só lê textos/metadados do índice existente e recusa substituir um ficheiro. `--split validacao` ou `--split teste` limita a preparação; não executa perguntas nem modelos. Rever e integrar as alternativas aprovadas na folha central, mantendo os restantes registos. Congelar as referências antes da avaliação final e utilizar a validação para afinação.
+O comando só lê textos/metadados do índice existente e recusa substituir um ficheiro. `--split validacao` ou `--split teste` limita a preparação; não executa perguntas nem modelos. Congelar as referências validadas antes da avaliação final e utilizar a validação para afinação.

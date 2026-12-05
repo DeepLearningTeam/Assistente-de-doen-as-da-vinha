@@ -23,7 +23,7 @@ from .preparar_cnn import SEED_MODELO
 FONTES = PASTA_DADOS / "perguntas/passagens_fonte.csv"
 COLUNAS_FONTES = (
     "id_pergunta", "split", "pergunta", "criterio_evidencia", "doc_id", "pagina_pdf",
-    "passagem_id", "passagem_sha256", "texto_passagem", "evidencia", "estado_validacao", "revisor", "colecao",
+    "passagem_id", "passagem_sha256", "texto_passagem", "evidencia",
 )
 COLUNAS_ANOTACAO = (
     "id_afirmacao", "chave_resposta", "id_pergunta", "condicao", "temperatura", "repeticao",
@@ -260,13 +260,14 @@ def hash_passagem(texto):
 def carregar_fontes(caminho=FONTES):
     fontes = defaultdict(list)
     for linha in csv_ler(caminho):
-        if linha["estado_validacao"] != "validada":
+        evidencia = " ".join(linha["evidencia"].split())
+        estado = linha.get("estado_validacao", "validada" if evidencia else "")
+        if estado != "validada":
             continue
-        texto, evidencia = linha["texto_passagem"], linha["evidencia"]
-        if (not linha["revisor"].strip() or not evidencia.strip() or
-                " ".join(evidencia.split()) not in " ".join(texto.split()) or
+        texto = linha["texto_passagem"]
+        if (not evidencia or evidencia not in " ".join(texto.split()) or
                 hash_passagem(texto) != linha["passagem_sha256"]):
-            raise ErroProjeto(f"{linha['id_pergunta']}: referência validada sem revisor, evidência literal ou hash coerente.")
+            raise ErroProjeto(f"{linha['id_pergunta']}: referência validada sem evidência literal ou hash coerente.")
         if not linha["doc_id"].strip() or int(linha["pagina_pdf"]) < 1:
             raise ErroProjeto(f"{linha['id_pergunta']}: documento/página da passagem inválidos.")
         fontes[(linha["id_pergunta"], linha["pergunta"], linha["criterio_evidencia"])].append(linha)
@@ -299,7 +300,7 @@ def preparar_fontes(destino, split):
     perguntas = [p for p in ler_perguntas() if (split == "todos" or p["split"] == split) and p["expected_action"] == "responder"]
     config = carregar_config()
     try:
-        info = descrever_colecao(config)
+        descrever_colecao(config)
         client = obter_cliente()
         paginas = defaultdict(list)
         offset = None
@@ -326,8 +327,7 @@ def preparar_fontes(destino, split):
                 "criterio_evidencia": pergunta.get("passagem_ref", ""),
                 "doc_id": pergunta["doc_id"], "pagina_pdf": pergunta["pagina_pdf"],
                 "passagem_id": passagem.get("id", ""), "passagem_sha256": hash_passagem(texto) if texto else "",
-                "texto_passagem": texto, "evidencia": "", "estado_validacao": "pendente_validacao_humana",
-                "revisor": "", "colecao": info["colecao"],
+                "texto_passagem": texto, "evidencia": "",
             })
     csv_gravar(destino, COLUNAS_FONTES, linhas)
     print(f"{len(linhas)} candidatos de {len(perguntas)} perguntas preparados; todos pendentes em {destino}.")

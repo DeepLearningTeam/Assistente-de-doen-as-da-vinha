@@ -265,7 +265,7 @@ class PassagemFonte(unittest.TestCase):
     def setUp(self):
         self.pergunta = {"id": "Q1", "pergunta": "Por onde entra o fungo?", "passagem_ref": "Entrada por feridas.",
                          "resposta_ref": "Entra por feridas de poda.", "expected_action": "responder",
-                         "doc_id": "D02", "pagina_pdf": "6", "split": "validacao", "estado_validacao": "pendente",
+                         "doc_id": "D02", "pagina_pdf": "6", "split": "validacao",
                          "tipo": "biologia"}
         self.texto = "O fungo entra por feridas recentes, incluindo feridas de poda."
 
@@ -273,13 +273,12 @@ class PassagemFonte(unittest.TestCase):
         return {"id_pergunta": "Q1", "pergunta": self.pergunta["pergunta"], "criterio_evidencia": "Entrada por feridas.",
                 "doc_id": "D02", "pagina_pdf": "6", "passagem_id": "origem",
                 "texto_passagem": self.texto, "passagem_sha256": metricas.hash_passagem(self.texto),
-                "evidencia": "entra por feridas recentes, incluindo feridas de poda", "revisor": "A1",
-                "estado_validacao": "validada", **alteracoes}
+                "evidencia": "entra por feridas recentes, incluindo feridas de poda", **alteracoes}
 
-    def carregar(self, linhas):
+    def carregar(self, linhas, colunas=metricas.COLUNAS_FONTES):
         with tempfile.TemporaryDirectory() as tmp:
             caminho = Path(tmp) / "fontes.csv"
-            metricas.csv_gravar(caminho, metricas.COLUNAS_FONTES, linhas)
+            metricas.csv_gravar(caminho, colunas, linhas)
             return metricas.carregar_fontes(caminho)
 
     def test_pagina_certa_com_passagem_errada_nao_acerta_passagem(self):
@@ -345,14 +344,17 @@ class PassagemFonte(unittest.TestCase):
             self.assertEqual(metricas.taxa(valores[f"recall_{unidade}@5"]), 0)
             self.assertEqual(metricas.taxa(valores[f"cobertura_recall_{unidade}@5"]), 1 / 3)
 
-    def test_equivalentes_so_contam_quando_validadas(self):
+    def test_referencias_antigas_equivalentes_respeitam_o_estado(self):
         texto = "As feridas de poda recentes permitem a entrada do fungo."
         equivalente = self.fonte(doc_id="D03", pagina_pdf="9", texto_passagem=texto,
                                  passagem_sha256=metricas.hash_passagem(texto), evidencia=texto)
         passagem = {"doc_id": "D03", "pagina": 9, "texto": texto, "id": "outro-id"}
+        colunas_antigas = (*metricas.COLUNAS_FONTES, "estado_validacao")
         for estado, rank in (("validada", 1), ("pendente_validacao_humana", None), ("rejeitada", None)):
             with self.subTest(estado=estado):
-                fontes = self.carregar([self.fonte(), {**equivalente, "estado_validacao": estado}])
+                fontes = self.carregar([
+                    self.fonte(estado_validacao="validada"), {**equivalente, "estado_validacao": estado},
+                ], colunas_antigas)
                 self.assertEqual(metricas.posicao_passagem([passagem], self.pergunta, fontes), (True, rank))
 
     def test_texto_com_espacos_equivalentes_e_documento_pagina_obrigatorios(self):
@@ -374,8 +376,8 @@ class PassagemFonte(unittest.TestCase):
         self.assertEqual(metricas.taxa(valores["recall_passagem@5"]), 1)
 
     def test_pendentes_e_perguntas_alteradas_nao_sao_avaliaveis(self):
-        for linhas in ([], [self.fonte(estado_validacao="pendente_validacao_humana")],
-                       [self.fonte(pergunta="Uma pergunta antiga.")], [self.fonte(criterio_evidencia="Critério antigo.")]):
+        for linhas in ([], [self.fonte(evidencia="")], [self.fonte(pergunta="Uma pergunta antiga.")],
+                       [self.fonte(criterio_evidencia="Critério antigo.")]):
             with self.subTest(linhas=linhas):
                 fontes = self.carregar(linhas)
                 i = item(rag=True, referencia=self.pergunta, recuperadas=[])
@@ -401,9 +403,9 @@ class PassagemFonte(unittest.TestCase):
         with patch.object(metricas, "carregar_fontes", side_effect=AssertionError("Referências chamadas na baseline")):
             metricas.pontuacoes_texto({"Q1": [item(referencia=self.pergunta)]}, {}, 5)
 
-    def test_validacao_exige_evidencia_literal_revisor_e_conteudo_coerente(self):
-        for alteracoes in ({"evidencia": ""}, {"evidencia": "Evidência ausente do texto."},
-                           {"revisor": ""}, {"texto_passagem": "Texto alterado."}, {"pagina_pdf": "0"}):
+    def test_validacao_exige_evidencia_literal_e_conteudo_coerente(self):
+        for alteracoes in ({"evidencia": "Evidência ausente do texto."},
+                           {"texto_passagem": "Texto alterado."}, {"pagina_pdf": "0"}):
             with self.subTest(alteracoes=alteracoes), self.assertRaises(ErroProjeto):
                 self.carregar([self.fonte(**alteracoes)])
 
@@ -421,8 +423,7 @@ class PassagemFonte(unittest.TestCase):
             metricas.preparar_fontes(destino, "validacao")
             linhas = metricas.csv_ler(destino)
             self.assertEqual({r["id_pergunta"] for r in linhas}, {"Q1", "Q2"})
-            self.assertTrue(all(r["estado_validacao"] == "pendente_validacao_humana" for r in linhas))
-            self.assertTrue(all(not r["evidencia"] and not r["revisor"] for r in linhas))
+            self.assertTrue(all(not r["evidencia"] for r in linhas))
             self.assertEqual(linhas[0]["texto_passagem"], self.texto)
             self.assertEqual(linhas[1]["texto_passagem"], "")
             self.assertEqual(obter.return_value.scroll.call_count, 2)
@@ -864,7 +865,7 @@ class PercursosAvaliacao(unittest.TestCase):
 
     def test_avaliador_recuperacao_calcula_por_id_sem_mapeamento_de_nomes(self):
         pergunta = {"id": "Q1", "pergunta": "Pergunta de ensaio", "doc_id": "D02", "pagina_pdf": "6",
-                    "expected_action": "responder", "split": "validacao", "tipo": "sintomas", "estado_validacao": "ensaio"}
+                    "expected_action": "responder", "split": "validacao", "tipo": "sintomas"}
         passagens = [{"doc_id": doc, "nome_documento": "nome_sem_id.pdf", "pagina": pagina, "score": score}
                      for doc, pagina, score in (("D01", 6, 0.9), ("D02", 5, 0.8), ("D02", 6, 0.7))]
         with tempfile.TemporaryDirectory() as tmp:
