@@ -68,7 +68,7 @@ estudo/dados/imagens/Outro/
 
 Por exemplo, `Healthy_10.jpg` fica em `estudo/dados/imagens/Healthy/Healthy_10.jpg`.
 
-`estudo/dados/splits.json` adapta a **seed de treino 1**, com 715 registos: 454 de treino, 98 de validação, 99 de teste interno e 64 de `holdout`. As 555 imagens FieldVitis mantêm as divisões anteriores. A comparação `avaliar imagem` continua limitada às quatro classes de folhas: 76 de validação, 77 de teste e 50 de holdout; não mede a rejeição de `Outro`. Os registos adicionais conservam o MD5 fornecido e têm SHA-256 por preencher até à preparação com as imagens reais. Os manifestos auxiliares recebidos ficam em `estudo/dados/originais/cnn/`. O `splits.json` original está em `data/originais/cnn/`.
+`estudo/dados/splits.json` adapta a **seed de treino 1**, com 715 registos: 454 de treino, 98 de validação, 99 de teste interno e 64 de `holdout`. As 555 imagens FieldVitis mantêm as divisões anteriores. A comparação `avaliar imagem` continua limitada às quatro classes de folhas: 76 de validação, 77 de teste e 50 de holdout; não mede a rejeição de `Outro`. Os manifestos auxiliares recebidos ficam em `estudo/dados/originais/cnn/`. O `splits.json` original está em `data/originais/cnn/`.
 
 Para verificar apenas o carregamento, a arquitetura e as classes, sem fotografias, executar `.\.venv\Scripts\python.exe -m estudo.verificar_cnn --apenas-modelo`. As verificações de inferência e os percursos com fotografia exigem as imagens de validação. O pré-processamento é conferido pelos testes automáticos.
 
