@@ -61,7 +61,7 @@ def _carregar_modelo(caminho, modificacao_ns):
 
 def carregar_modelo(caminho):
     if not caminho.is_file():
-        raise ErroProjeto(f"Falta o modelo CNN: {caminho.name}. Consultar modelo_keras_cnn/README.md.")
+        raise ErroProjeto(f"Falta o modelo CNN: {caminho.name}. Consultar data/modelo_keras_cnn/README.md.")
     # Evita dois carregamentos simultâneos no primeiro pedido.
     with _CARREGAMENTO:
         return _carregar_modelo(str(caminho.resolve()), caminho.stat().st_mtime_ns)

@@ -18,8 +18,8 @@ DL_P2_TP2-G2/
 │   ├── corpus.csv            Metadados, licenças, URLs e SHA-256
 │   ├── originais/cnn/splits.json  Ordem original das classes da CNN
 │   ├── docs/                 Pasta local dos PDF
-│   └── chats/                Conversas guardadas localmente
-├── modelo_keras_cnn/          Pesos da CNN e instruções de instalação
+│   ├── chats/                Conversas guardadas localmente
+│   └── modelo_keras_cnn/      Pesos da CNN e instruções de instalação
 ├── ficheiros_setup/          Pasta local dos ficheiros recebidos
 ├── estudo/                   Avaliação, anotações e materiais do relatório
 ├── tests/                    Testes da aplicação e do estudo
@@ -86,7 +86,7 @@ ollama list
 
 ### 3.2. Modelo da CNN
 
-A cópia do modelo recebe o nome `modelo_keras_cnn/resnet50_seed1.keras`, mesmo quando a origem tem a extensão adicional `.zip`. **O modelo já está no formato Keras. Copiar o ficheiro inteiro, sem o descompactar.**
+A cópia do modelo recebe o nome `data/modelo_keras_cnn/resnet50_seed1.keras`, mesmo quando a origem tem a extensão adicional `.zip`. **O modelo já está no formato Keras. Copiar o ficheiro inteiro, sem o descompactar.**
 
 **Windows PowerShell**
 
@@ -95,7 +95,7 @@ $modeloCnn = '.\ficheiros_setup\resnet50_seed1.keras'
 if (-not (Test-Path -LiteralPath $modeloCnn -PathType Leaf)) {
     $modeloCnn += '.zip'
 }
-Copy-Item -LiteralPath $modeloCnn -Destination '.\modelo_keras_cnn\resnet50_seed1.keras' -ErrorAction Stop
+Copy-Item -LiteralPath $modeloCnn -Destination '.\data\modelo_keras_cnn\resnet50_seed1.keras' -ErrorAction Stop
 ```
 
 **macOS ou Linux**
@@ -105,7 +105,7 @@ modelo_cnn=./ficheiros_setup/resnet50_seed1.keras
 if [ ! -f "$modelo_cnn" ]; then
     modelo_cnn="${modelo_cnn}.zip"
 fi
-cp "$modelo_cnn" ./modelo_keras_cnn/resnet50_seed1.keras
+cp "$modelo_cnn" ./data/modelo_keras_cnn/resnet50_seed1.keras
 ```
 
 ### 3.3. Ligar à coleção partilhada

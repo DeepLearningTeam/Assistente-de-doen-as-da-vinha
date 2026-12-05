@@ -19,8 +19,9 @@ data/docs/*
 data/chats/
 data/verificacoes/
 runs/
-modelo_keras_cnn/*
-!modelo_keras_cnn/README.md
+/data/modelo_keras_cnn/*
+!/data/modelo_keras_cnn/README.md
+/modelo_keras_cnn/
 estudo/dados/imagens/*
 !estudo/dados/imagens/.gitkeep
 estudo/paper/fidelidade/*

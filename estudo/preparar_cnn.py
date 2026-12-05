@@ -23,7 +23,7 @@ PASTA_ORIGINAIS_CNN = PASTA_DADOS / "originais/cnn"
 
 def validar_checkpoint(caminho):
     if not caminho.is_file():
-        raise ErroProjeto(f"Falta o checkpoint da CNN: {caminho}. Consultar modelo_keras_cnn/README.md.")
+        raise ErroProjeto(f"Falta o checkpoint da CNN: {caminho}. Consultar data/modelo_keras_cnn/README.md.")
     digest = sha256(caminho)
     if digest != CHECKPOINT_SHA256:
         raise ErroProjeto(f"O checkpoint {caminho.name} não corresponde ao SHA-256 da entrega da CNN seed 1.")
