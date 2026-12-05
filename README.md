@@ -19,7 +19,7 @@ DL_P2_TP2-G2/
 │   ├── originais/cnn/splits.json  Ordem original das classes da CNN
 │   ├── docs/                 Pasta local dos PDF
 │   ├── chats/                Conversas guardadas localmente
-│   └── modelo_keras_cnn/      Pesos da CNN e instruções de instalação
+│   └── modelo_keras_cnn/     Pesos da CNN e instruções de instalação
 ├── ficheiros_setup/          Pasta local dos ficheiros recebidos
 ├── estudo/                   Avaliação, anotações e materiais do relatório
 ├── tests/                    Testes da aplicação e do estudo
