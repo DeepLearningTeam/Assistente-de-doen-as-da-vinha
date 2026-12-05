@@ -38,7 +38,7 @@ A condição intermédia `llm_rag_sem_limiar`, incluída também por predefiniç
 
 ### Preparar o FieldVitis e avaliar imagens
 
-Colocar `fieldvitis.zip` e `outro.zip`, disponíveis no grupo do WhatsApp, em `ficheiros_setup/`. A preparação dos dados de avaliação exige ambos os ficheiros. O segundo contém as 160 imagens adicionais. Executar os comandos a partir da raiz do projeto.
+Colocar `fieldvitis.zip` e `outro.zip`, disponíveis na [pasta partilhada do passo 3.1](../README.md#31-preparar-os-ficheiros-e-o-ambiente), em `ficheiros_setup/`. A preparação dos dados de avaliação exige ambos os ficheiros. O segundo contém as 160 imagens adicionais. Executar os comandos a partir da raiz do projeto.
 
 **Windows PowerShell**
 

@@ -34,7 +34,9 @@ A configuração habitual utiliza a coleção Qdrant partilhada e não exige PDF
 
 Clonar o repositório ou descompactar o projeto e abrir um terminal na pasta raiz. Instalar o [Python 3.14](https://www.python.org/downloads/) e o [Ollama](https://ollama.com/download).
 
-Colocar em `ficheiros_setup/`, na raiz do projeto, os ficheiros necessários disponíveis no **grupo do WhatsApp**.
+**[Descarregar os ficheiros de setup no Google Drive](https://drive.google.com/drive/u/0/folders/1rrQeDM4d3ef8CIaXXux9xyR92oFZcY3C)**
+
+Colocar os ficheiros descarregados em `ficheiros_setup/`, na raiz do projeto.
 
 | Ficheiro | Utilização |
 |---|---|
@@ -210,7 +212,7 @@ Abrir o endereço local indicado no terminal.
 
 ### 3.5. Ficheiros para o estudo
 
-Para preparar as imagens de avaliação, colocar `fieldvitis.zip` (folhas de videira) e `outro.zip` (classe `Outro`) em `ficheiros_setup/`. Ambos estão disponíveis no grupo do WhatsApp. Executar os comandos de extração e verificação a partir da raiz do projeto.
+Para preparar as imagens de avaliação, colocar `fieldvitis.zip` (folhas de videira) e `outro.zip` (classe `Outro`) em `ficheiros_setup/`. Ambos estão disponíveis na [pasta partilhada do passo 3.1](#31-preparar-os-ficheiros-e-o-ambiente). Executar os comandos de extração e verificação a partir da raiz do projeto.
 
 **Windows PowerShell**
 

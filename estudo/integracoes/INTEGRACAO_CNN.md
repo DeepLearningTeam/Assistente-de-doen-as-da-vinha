@@ -125,7 +125,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m app.app
 ```
 
-Os ficheiros `.env` e `resnet50_seed1.keras` estão no grupo do WhatsApp. Preencher a configuração local com o conteúdo do `.env` partilhado e colocar o modelo em `runs/checkpoints/`, conforme o README. Se o modelo aparecer como `.keras.zip`, remover apenas o `.zip` final por renomeação. Colocar `fieldvitis.zip` na raiz do projeto, extrair para `data/imagens/` e executar `src.preparar_cnn`.
+Nesta versão, a configuração local usava o conteúdo do `.env` partilhado e o modelo ficava em `runs/checkpoints/`. Quando o modelo vinha como `.keras.zip`, removia-se a extensão final. O `fieldvitis.zip` era colocado na raiz, extraído para `data/imagens/` e preparado com `src.preparar_cnn`. Para obter os ficheiros atuais, consultar o [passo 3.1 do README](../../README.md#31-preparar-os-ficheiros-e-o-ambiente).
 
 ```powershell
 .\.venv\Scripts\python.exe -m src.avaliar imagem --execucao cnn-ensaio --modelos cnn --seeds 1 --split validacao --limite 4

@@ -1,6 +1,6 @@
 # Modelo CNN
 
-O modelo necessário é a versão de cinco classes de `resnet50_seed1.keras` (CNN v2), disponível no grupo do WhatsApp. Colocar o ficheiro recebido em `ficheiros_setup/` e executar a cópia indicada nas [instruções de setup](../../README.md#32-modelo-da-cnn). O destino é:
+O modelo necessário é a versão de cinco classes de `resnet50_seed1.keras` (CNN v2), disponível na [pasta partilhada do passo 3.1](../../README.md#31-preparar-os-ficheiros-e-o-ambiente). Colocar o ficheiro recebido em `ficheiros_setup/` e executar a cópia indicada nas [instruções de setup](../../README.md#32-modelo-da-cnn). O destino é:
 
 ```text
 data/modelo_keras_cnn/resnet50_seed1.keras
