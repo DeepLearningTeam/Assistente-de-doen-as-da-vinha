@@ -134,6 +134,22 @@ Cada execução corresponde a um par fotografia/pergunta. Para resumir um conjun
 .\.venv\Scripts\python.exe -m estudo.metricas resumir --execucoes respostas-foto-validacao respostas-foto-validacao-2 --destino estudo/execucoes/respostas-conjunto
 ```
 
+### Comparar conversas com fotografia
+
+O CSV `estudo/dados/perguntas/casos_conversa.csv` reúne os cinco casos do piloto, com uma fotografia e duas perguntas por caso. Os caminhos das fotografias são relativos a `estudo/dados/imagens/`. O caso P01 usa uma imagem `Outro` da validação para ensaiar a rejeição. A seleção `--caso P03` permite ensaiar o percurso com uma folha de videira da validação.
+
+```powershell
+.\.venv\Scripts\python.exe -m estudo.avaliar_conversas --execucao conversas-piloto --caso P03
+# Preencher as três folhas criadas em estudo/paper/fidelidade/conversas-piloto/.
+.\.venv\Scripts\python.exe -m estudo.metricas resumir --execucoes conversas-piloto
+```
+
+O primeiro comando corre `llm_cnn_rag` e `vlm_rag` com três repetições a temperatura 0 por predefinição. Cada conversa começa com a fotografia e a primeira pergunta. O seguimento usa o turno anterior da própria conversa. Usar `--temperatura 0.7` com outro nome de execução para ensaiar a amostragem. O mesmo comando retoma os turnos guardados e cria as folhas quando a execução estiver completa.
+
+Preencher `classe_resposta` na identificação, `resposta_correta` no seguimento e `suportada` nas afirmações. O resumo grava `metricas/tabelas/conversas_imagem.csv` com acertos, cobertura, fidelidade, concordância e IC de 95% da diferença entre modos. O bootstrap reamostra fotografias, com as repetições e os dois modos emparelhados. Com uma única fotografia na execução, o intervalo fica vazio.
+
+Para acrescentar casos de validação ou avaliação final, indicar `validacao` ou `holdout` na coluna `conjunto` e selecionar esse conjunto no comando. Fixar os casos do holdout antes da execução final. Os casos de treino no piloto servem apenas para ensaio funcional.
+
 ## Dados e referências
 
 - **FieldVitis v2** · 555 fotografias, licença CC BY 4.0. A classe podridão-negra tem 39 imagens e o conjunto não foi recolhido especificamente em vinhas portuguesas. [Dataset e citação](https://doi.org/10.5281/zenodo.17307846)

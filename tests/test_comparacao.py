@@ -124,6 +124,7 @@ class ComparacaoGeracao(unittest.TestCase):
                     patch.object(rag, "decidir_ambito", return_value=AMBITO.model_copy(update={"tema": "imagem"})), \
                     patch.object(rag, "analisar_cnn", return_value=visual), \
                     patch.object(rag, "analisar_vlm", return_value=visual), \
+                    patch.object(rag, "reformular_consulta_visual", return_value="Que sinais da esca se observam?"), \
                     patch.object(rag, "recuperar", return_value=[PASSAGEM]), \
                     patch.object(rag, "confirmar_suporte", return_value=True), \
                     patch("src.modelos.cliente_chat") as cliente:
@@ -170,6 +171,7 @@ class ComparacaoGeracao(unittest.TestCase):
         completa = ([rag.Parte("Uma resposta de ensaio.", [1])], "")
         with patch.object(rag, "decidir_ambito", return_value=AMBITO.model_copy(update={"tema": "imagem"})), \
                 patch.object(rag, "analisar_vlm", return_value=visual), \
+                patch.object(rag, "reformular_consulta_visual", return_value="Que sinais da esca se observam?"), \
                 patch.object(rag, "recuperar", return_value=[PASSAGEM]), \
                 patch.object(rag, "gerar_partes", side_effect=[([], "incompleta"), completa, completa]) as gerar, \
                 patch.object(rag, "confirmar_suporte", side_effect=[False, True]):

@@ -7,7 +7,13 @@ from PIL import Image
 
 from src.config import carregar_config
 from src.imagem import Visual
-from src.rag import Ambito, Parte, Resposta, decidir_ambito, historico_util, responder
+from src.rag import (Ambito, ConsultaVisual, Parte, Resposta, SeguimentoVisual, decidir_ambito, historico_util,
+                     reformular_consulta_visual, responder)
+
+
+def consulta_concatenada(config, pedido, hipotese, registo):
+    # Substitui a reformulação pelo modelo quando o teste verifica outra etapa.
+    return f"{pedido} {hipotese}"
 
 
 def historico_com_correcao():
@@ -34,6 +40,9 @@ DEPENDENTE = Ambito(tema="dependente", seguimento=True, consulta="")
 class ContextoTest(unittest.TestCase):
     def setUp(self):
         self.config = carregar_config("vlm_rag")
+        reformulacao = patch("src.rag.reformular_consulta_visual", side_effect=consulta_concatenada)
+        reformulacao.start()
+        self.addCleanup(reformulacao.stop)
 
     def test_interpretacao_so_recebe_historico_se_faltar_contexto(self):
         ambito = Ambito(tema="viticultura", seguimento=True, consulta="Como tratar black rot?")
@@ -53,6 +62,62 @@ class ContextoTest(unittest.TestCase):
             resultado = decidir_ambito(self.config, pergunta, [anterior], False, None)
         self.assertEqual(resultado.consulta, "Como se trata a esca?")
 
+    def test_seguimento_sem_hipotese_visual_pede_esclarecimento_sem_pesquisa(self):
+        for estado in ("incerta", "rejeitada"):
+            visual = Visual(motor="VLM", estado=estado, classe="esca" if estado == "incerta" else None)
+            anterior = {
+                "pergunta": "Que doença tem esta folha?", "modo": "vlm_rag",
+                "resposta": Resposta(estado="recusa" if estado == "incerta" else "imagem_rejeitada",
+                                     texto="A fotografia não permitiu identificar a doença.", visual=visual).model_dump(),
+            }
+            with self.subTest(estado=estado), \
+                    patch("src.rag.conversar", return_value=SeguimentoVisual(mesma_folha=True)), \
+                    patch("src.rag.recuperar") as pesquisa, patch("src.rag.analisar_vlm") as analisar:
+                resposta = responder("Como intervir?", "vlm_rag", [anterior])
+            self.assertEqual(resposta.estado, "esclarecimento")
+            pesquisa.assert_not_called()
+            analisar.assert_not_called()
+
+    def test_reformulacao_visual_usa_modelo_do_modo_e_conserva_a_hipotese(self):
+        for saida, esperado in (
+            ("Como se controla a esca na videira?", "Como se controla a esca na videira?"),
+            ("Como resolver?", "Como resolver? Esca"),
+            ("", "Como resolver? Esca"),
+        ):
+            registo = []
+            with self.subTest(saida=saida), \
+                    patch("src.rag.conversar", return_value=ConsultaVisual(consulta=saida)) as modelo:
+                consulta = reformular_consulta_visual(self.config, "Como resolver?", "Esca", registo)
+            self.assertEqual(consulta, esperado)
+            self.assertIs(modelo.call_args.args[0], self.config)
+            self.assertEqual(modelo.call_args.kwargs["etapa"], "consulta_visual")
+            self.assertEqual(json.loads(modelo.call_args.args[1][-1].content),
+                             {"pedido": "Como resolver?", "hipotese_visual": "Esca"})
+
+    def test_descricao_vlm_vai_para_a_geracao_e_fica_fora_da_pesquisa(self):
+        ambito = Ambito(tema="imagem", seguimento=False, consulta="Que doença tem esta folha?")
+        visual = Visual(motor="VLM", estado="ok", classe="esca", descricao="Manchas entre as nervuras.")
+        fonte = {**PASSAGEM, "titulo": "Documento sobre esca", "texto": "A esca afeta a videira."}
+        with patch("src.rag.decidir_ambito", return_value=ambito), \
+                patch("src.rag.analisar_vlm", return_value=visual), \
+                patch("src.rag.reformular_consulta_visual", return_value="Que sinais da esca se veem?") as reformular, \
+                patch("src.rag.recuperar", return_value=[fonte]) as pesquisa, \
+                patch("src.rag.gerar_partes", return_value=([Parte(fonte["texto"], [1])], "")) as gerar, \
+                patch("src.rag.confirmar_suporte", return_value=True):
+            responder(ambito.consulta, "vlm_rag", imagem=Image.new("RGB", (20, 20)))
+        self.assertEqual(reformular.call_args.args[1:3], ("Que doença tem esta folha?", "Esca"))
+        self.assertEqual(pesquisa.call_args.args[1], "Que sinais da esca se veem?")
+        self.assertIn("Manchas entre as nervuras.", str(gerar.call_args.args[1][-1].content))
+
+    def test_pergunta_autonoma_apos_analise_visual_pesquisa_apenas_o_novo_assunto(self):
+        pergunta = "Quando se poda a vinha?"
+        ambito = Ambito(tema="viticultura", seguimento=False, consulta=pergunta)
+        with patch("src.rag.conversar", side_effect=[SeguimentoVisual(mesma_folha=False), ambito]), \
+                patch("src.rag.recuperar", return_value=[]) as pesquisa, patch("src.rag.analisar_vlm") as analisar:
+            responder(pergunta, "vlm_rag", historico_com_correcao()[:1])
+        self.assertEqual(pesquisa.call_args.args[1], pergunta)
+        analisar.assert_not_called()
+
     def test_correcao_e_reconhecida_sem_pesquisa_ou_confirmacao_visual(self):
         ambito = Ambito(tema="viticultura", seguimento=True, consulta="black rot", correcao="black rot")
         with patch("src.rag.decidir_ambito", return_value=ambito), patch("src.rag.recuperar") as pesquisa:
@@ -67,10 +132,10 @@ class ContextoTest(unittest.TestCase):
 
     def test_correcao_aceita_nome_equivalente_indicado_na_mensagem(self):
         correcao = Ambito(tema="viticultura", seguimento=False, consulta="black rot", correcao="black rot")
-        with patch("src.rag.conversar", return_value=correcao) as modelo:
+        with patch("src.rag.conversar", side_effect=[SeguimentoVisual(mesma_folha=False), correcao]) as modelo:
             resultado = decidir_ambito(self.config, "É podridão-negra.", historico_com_correcao()[:1], False, None)
         self.assertEqual(resultado.correcao, "black rot")
-        modelo.assert_called_once()
+        self.assertEqual(modelo.call_count, 2)
 
     def test_seguimento_pesquisa_assunto_corrigido_sem_reusar_visual_antigo(self):
         consulta = "Como tratar a podridão-negra (black rot) na videira?"

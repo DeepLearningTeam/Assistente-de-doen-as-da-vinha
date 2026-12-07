@@ -16,6 +16,10 @@ Os resumos são exportados por omissão para `estudo/execucoes/<execucao>/metric
 
 Folhas já existentes são preservadas por `anotar`. Para as completar, acrescentar manualmente a coluna `pedido_identificacao` e eventuais linhas em falta para recusas/falhas, mantendo as mesmas chaves nas três folhas. Uma folha antiga sem esta coluna é tratada como marcação de pedido pendente. Se a folha antiga incluir uma linha da nota visual automática, rever as decisões sobre a resposta a partir do texto gerado e registá-las na primeira linha de texto gerado. Retirar a linha da nota das três folhas, mantendo os identificadores das restantes linhas.
 
+## Conversas com fotografia
+
+Em cada execução de `estudo.avaliar_conversas`, as chaves terminadas em `_t1` e `_t2` identificam a pergunta de identificação e o seguimento. Consultar a fotografia e o turno anterior antes de avaliar o seguimento. Para folhas saudáveis, considerar correta a orientação que evita tratar uma doença inexistente. Preencher `classe_resposta` no primeiro turno, `resposta_correta` no segundo e `suportada` nos dois. Nos pedidos sobre folhas com classe conhecida, recusas e falhas contam como erros de acerto. O resumo indica a cobertura das respostas avaliáveis.
+
 ## Passagens-fonte
 
 O campo `passagem_ref` de `perguntas.csv` contém o excerto da página de referência e corresponde a `criterio_evidencia` em `passagens_fonte.csv`.

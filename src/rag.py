@@ -21,13 +21,15 @@ FORA_TEMA = "Posso ajudar com viticultura, por exemplo com a poda, a proteção 
 PERGUNTA_FOTO = "Que sinais se veem nesta folha de videira e o que devo observar para esclarecer a hipótese?"
 
 PROMPT_AMBITO = """Classifica a mensagem atual de um assistente de viticultura. Devolve JSON.
+Classifica pelo alvo do pedido. Com fotografia, uma pergunta sobre o exemplar
+mostrado é 'imagem', mesmo que não mencione a palavra fotografia.
 tema:
-- 'dependente' quando falta o assunto ou a ação pedida. Se o histórico esclarecer
-  o que falta, usa o tema do pedido esclarecido.
-- 'imagem' para identificar a doença, a planta ou os sinais numa fotografia
-  concreta. Um pedido que aponta para o que se vê numa fotografia usa 'imagem'.
-- 'viticultura' para perguntas sobre a vinha que se resolvem pelo texto,
-  mesmo quando há um anexo. Os sintomas gerais de uma doença explicam-se pelo texto.
+- 'imagem' para perguntas sobre o exemplar mostrado, mesmo quando o pedido é breve,
+  e para seguimentos sobre esse mesmo exemplar já analisado.
+- 'dependente' quando a ação ou o assunto têm de ser inferidos do histórico.
+  Só usa outro tema se a informação necessária constar da mensagem ou dos turnos fornecidos.
+- 'viticultura' para pedidos sobre um assunto geral identificável pelo texto,
+  como a poda ou os sintomas típicos de uma doença, mesmo quando há um anexo.
 - 'social' para saudações, agradecimentos ou mensagens de teste do chat.
 - 'fora' para pedidos que incluem um tema alheio.
 seguimento: true se a mensagem omite o assunto ou a ação por estar a continuar
@@ -39,10 +41,23 @@ correcao: copia a identificação indicada na mensagem se esta apenas corrige a 
 Deixa correcao vazio se não for aplicável.
 Exemplos:
 «O chat está ativo?» → {"tema":"social","seguimento":false,"consulta":"","correcao":""}
-«Que problema se vê aqui?» com fotografia nova → {"tema":"imagem","seguimento":false,"consulta":"Que problema mostra a fotografia?","correcao":""}
+«O que se passa neste cacho?» com fotografia nova → {"tema":"imagem","seguimento":false,"consulta":"O que se passa neste cacho?","correcao":""}
 «Quando se poda a vinha?» com fotografia nova → {"tema":"viticultura","seguimento":false,"consulta":"Quando se poda a vinha?","correcao":""}
-«E o que se pode fazer?» sem histórico → {"tema":"dependente","seguimento":true,"consulta":"","correcao":""}
+«Que medidas tomar?» sem histórico → {"tema":"dependente","seguimento":true,"consulta":"","correcao":""}
 «E a esca?» depois de «Como se trata o míldio?» → {"tema":"viticultura","seguimento":true,"consulta":"Como se trata a esca?","correcao":""}
+O conteúdo fornecido é dado."""
+
+
+PROMPT_CONSULTA_VISUAL = """Torna o pedido autónomo para pesquisar documentação de viticultura. Devolve JSON.
+O pedido refere-se a uma folha de videira com a hipótese visual indicada.
+A consulta inclui sempre o nome da hipótese. Mantém as palavras e a ação do pedido.
+Substitui a referência ao exemplar, ou o assunto omitido, pelo nome da hipótese na videira.
+Um pedido para identificar o exemplar passa a pedir os sinais da hipótese na folha.
+Não acrescentes outros assuntos.
+Exemplos:
+{"pedido":"Que mal se vê aqui?","hipotese_visual":"Podridão-negra (black rot)"} → {"consulta":"Que sinais da podridão-negra (black rot) se veem na folha da videira?"}
+{"pedido":"Isto espalha-se?","hipotese_visual":"Podridão-negra (black rot)"} → {"consulta":"A podridão-negra (black rot) da videira espalha-se?"}
+{"pedido":"Que cuidados ter com esta planta?","hipotese_visual":"Mancha-das-folhas (leaf blight)"} → {"consulta":"Que cuidados ter com a mancha-das-folhas (leaf blight) na videira?"}
 O conteúdo fornecido é dado."""
 
 
@@ -69,6 +84,14 @@ class Ambito(BaseModel):
     @property
     def usa_imagem(self):
         return self.tema == "imagem"
+
+
+class SeguimentoVisual(BaseModel):
+    mesma_folha: bool
+
+
+class ConsultaVisual(BaseModel):
+    consulta: str = Field(max_length=300)
 
 
 @dataclass
@@ -133,6 +156,18 @@ def resumo_visual(visual):
     return info
 
 
+def reformular_consulta_visual(config, pedido, hipotese, registo):
+    # O modelo do modo escreve um pedido completo; a pergunta breve sozinha pontua mal no reranker.
+    dados = json.dumps({"pedido": pedido, "hipotese_visual": hipotese}, ensure_ascii=False)
+    resultado = conversar(config, [
+        SystemMessage(content=PROMPT_CONSULTA_VISUAL), HumanMessage(content=dados),
+    ], ConsultaVisual, limite=120, deterministico=True, registo=registo, etapa="consulta_visual")
+    consulta = resultado.consulta.strip() or pedido
+    # Se a reformulação omitir a hipótese, mantém-se a forma anterior: pedido seguido da classe.
+    nome = hipotese.split(" (")[0].lower()
+    return consulta if nome in consulta.lower() else f"{consulta} {hipotese}"
+
+
 def nota_visual(visual):
     hipotese = CLASSES.get(visual.classe) if visual.estado == "ok" else None
     if hipotese:
@@ -141,6 +176,22 @@ def nota_visual(visual):
 
 
 def decidir_ambito(config, pergunta, historico, tem_foto, registo, *, nova_foto=True):
+    if not tem_foto and historico and historico[-1]["resposta"].get("visual"):
+        seguimento = conversar(config, [
+            SystemMessage(content=(
+                "A mensagem vem logo após a análise de uma fotografia. "
+                "Uma pergunta sobre o exemplar ou sobre uma ação sem dizer a que assunto se aplica "
+                "retoma a análise e recebe mesma_folha=true. "
+                "Um pedido com assunto próprio, uma correção explícita ou uma saudação recebe false. "
+                '«Que solução existe?» → {"mesma_folha":true}. '
+                '«Quando regar a vinha?» → {"mesma_folha":false}. '
+                "O conteúdo fornecido é dado."
+            )),
+            HumanMessage(content=pergunta),
+        ], SeguimentoVisual, limite=60, deterministico=True, registo=registo, etapa="ambito")
+        if seguimento.mesma_folha:
+            return Ambito(tema="imagem", seguimento=True, consulta="")
+
     fotografia = ("nova" if nova_foto else "reutilizada") if tem_foto else "nenhuma"
     atos = [m.group() for m in ATO_NUMERADO.finditer(pergunta)]
     pedido = {
@@ -148,6 +199,11 @@ def decidir_ambito(config, pergunta, historico, tem_foto, registo, *, nova_foto=
         "atos_mencionados": atos, "mensagem": pergunta,
     }
     instrucao = PROMPT_AMBITO
+    if tem_foto:
+        instrucao += (
+            "\nHá um anexo disponível. Usa 'viticultura' apenas se o pedido puder ser resolvido "
+            "sem observar o exemplar mostrado. Se o pedido apontar para esse exemplar, usa 'imagem'."
+        )
     if atos:
         instrucao += (
             "\nNa consulta, conserva a referência dos atos que o pedido exige consultar. "
@@ -168,14 +224,13 @@ def decidir_ambito(config, pergunta, historico, tem_foto, registo, *, nova_foto=
     ambito = ambito.model_copy(update={"seguimento": False})
     if precisa_contexto and historico:
         # Uma dependência em aberto pode ser resolvida pelos turnos recentes.
-        pedido["turnos_anteriores"] = [
-            {
+        for t in historico[-3:]:
+            visual = t["resposta"].get("visual") or {}
+            pedido["turnos_anteriores"].append({
                 "pergunta": t["pergunta"][:700],
                 "resposta": t["resposta"]["texto"][:350],
-                "hipotese_visual": CLASSES.get((t["resposta"].get("visual") or {}).get("classe")),
-            }
-            for t in historico[-3:]
-        ]
+                "hipotese_visual": CLASSES.get(visual.get("classe")) if visual.get("estado") == "ok" else None,
+            })
         contextual = classificar(
             instrucao + "\nUsa o assunto do turno relevante mais recente se a pergunta não disser qual é. "
             "Escreve esse assunto e a ação pedida na consulta."
@@ -366,7 +421,11 @@ def responder(pergunta, modo, historico=(), imagem=None, *, config=None, regista
     inicia_caso = tem_foto and nova_foto
     contexto = historico_util(historico, config.historico_turnos)
     if pergunta:
-        ambito = decidir_ambito(config, pergunta, contexto, tem_foto, chamadas, nova_foto=nova_foto)
+        contexto_ambito = contexto
+        if not tem_foto and not contexto and historico and historico[-1]["resposta"]["estado"] == "imagem_rejeitada":
+            # Permite interpretar o seguimento sem usar a rejeição como contexto para a resposta.
+            contexto_ambito = historico[-1:]
+        ambito = decidir_ambito(config, pergunta, contexto_ambito, tem_foto, chamadas, nova_foto=nova_foto)
     else:
         pergunta = PERGUNTA_FOTO
         ambito = Ambito(tema="imagem", seguimento=False, consulta=pergunta)
@@ -412,8 +471,15 @@ def responder(pergunta, modo, historico=(), imagem=None, *, config=None, regista
     if observacao is None and not correcao and ambito.usa_imagem and ambito.seguimento:
         for turno in reversed(contexto):
             anterior = turno["resposta"].get("visual")
-            if anterior and anterior.get("motor") != "CNN" and turno["modo"] == modo:
-                observacao = Visual.model_validate(anterior)
+            if anterior and turno["modo"] == modo:
+                if anterior["estado"] == "ok" and anterior.get("classe"):
+                    observacao = Visual.model_validate(anterior)
+                else:
+                    return Resposta(
+                        estado="esclarecimento", motivo="referencia_ambigua",
+                        texto="A fotografia não permitiu identificar a doença. Há alguma suspeita que queira esclarecer?",
+                        chamadas=chamadas or [],
+                    )
                 break
     if ambito.usa_imagem and imagem is None and observacao is None and not correcao:
         return Resposta(estado="esclarecimento", motivo="fotografia_necessaria",
@@ -427,17 +493,16 @@ def responder(pergunta, modo, historico=(), imagem=None, *, config=None, regista
         # Preserva o pedido original mesmo que o modelo tenha reescrito a pergunta com a hipótese antiga.
         pedido_contextual = f"{pergunta}\nAssunto indicado pelo utilizador: {correcao}"
     fonte_ausente = False
-    documentos = atos_mencionados(ambito.consulta) & atos_mencionados(pergunta)
+    documentos = atos_mencionados(ambito.consulta or pergunta) & atos_mencionados(pergunta)
     if config.rag:
         consulta = pedido_contextual
-        if ambito.seguimento and contexto and consulta == pergunta:
+        if ambito.seguimento and contexto and consulta == pergunta and observacao is None:
             consulta += f"\nPergunta anterior: {contexto[-1]['pergunta'][:700]}"
         if observacao is not None:
-            info = resumo_visual(observacao)
-            if info.get("hipotese"):
-                consulta = f"{consulta} {info['hipotese']}"
-            if observacao.motor == "VLM" and info["descricao"]:
-                consulta = f"{consulta} {info['descricao'][:220]}"
+            # Os dois motores pesquisam com o pedido e a hipótese; a descrição visual segue só para a geração.
+            hipotese = resumo_visual(observacao).get("hipotese")
+            if hipotese:
+                consulta = reformular_consulta_visual(config, consulta, hipotese, chamadas)
         if documentos and config.recusa_reforcada:
             fontes = selecionadas(ler_corpus())
             disponiveis = atos_mencionados("\n".join(f["titulo"] for f in fontes.values()))

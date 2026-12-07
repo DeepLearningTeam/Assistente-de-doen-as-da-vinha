@@ -68,6 +68,8 @@ def carregar(nome):
     if not itens:
         raise ErroProjeto(f"A execução {nome} não tem itens guardados.")
     esperado = manifesto["parametros"]["itens_previstos"]
+    if manifesto["parametros"]["tipo"] == "conversa_imagem" and len(itens) != esperado:
+        raise ErroProjeto(f"{nome}: retomar o ensaio de conversas antes de anotar ou resumir ({len(itens)}/{esperado}).")
     if len(itens) < esperado:
         print(f"{nome}: execução parcial ({len(itens)}/{esperado} itens).")
     return manifesto, itens
@@ -164,20 +166,25 @@ def filtrar_anotacoes(linhas, itens, tipo, nome):
 def preparar_anotacao(nome, destino=PASTA_ANOTACOES):
     manifesto, itens = carregar(nome)
     tipo = manifesto["parametros"]["tipo"]
+    conversa = tipo == "conversa_imagem"
+    if conversa:
+        tipo = "resposta_imagem"
     if tipo not in {"texto", "resposta_imagem"}:
         raise ErroProjeto("A anotação de afirmações exige uma execução de respostas.")
     linhas = []
     for item in itens:
-        for numero, parte in partes_anotaveis(item, tipo):
+        for ordem, (numero, parte) in enumerate(partes_anotaveis(item, tipo)):
             ref = item.get("referencia") or {
                 "id": item["imagem_sha256"], "pergunta": item["pergunta"], "resposta_ref": "",
             }
             linhas.append({
                 "id_afirmacao": f"{item['chave']}:{numero}", "chave_resposta": item["chave"],
-                "id_pergunta": ref["id"], "condicao": item["modo"], "temperatura": item.get("temperatura", 0),
+                "id_pergunta": f"{item['id_caso']}-T{item['turno']}" if conversa else ref["id"],
+                "condicao": item["modo"], "temperatura": item.get("temperatura", 0),
                 "repeticao": item.get("repeticao", 1), "pergunta": ref["pergunta"], "afirmacao": parte["texto"],
                 "fonte_citada": " | ".join(parte["fontes"]), "trechos_no_json": " | ".join(parte["trechos"]),
                 "resposta_ref": ref["resposta_ref"], "imagem_sha256": item.get("imagem_sha256", ""),
+                "pedido_identificacao": ("S" if item["turno"] == 1 else "N") if conversa and ordem == 0 else "",
                 "origem_sha256": assinatura_json([nome, item, numero]),
             })
     pasta = destino / nome
@@ -381,6 +388,46 @@ def linhas_cobertura_anotacao(base, metrica, amostra, unidade):
     ]
 
 
+def pontuacoes_consistencia(itens, por_resposta):
+    """Compara repetições da mesma entrada, modo, turno e temperatura."""
+    valores = {}
+    observados = [i for i in itens if i["estado"] != "erro_formato"]
+    pares = list(combinations(observados, 2))
+    if pares:
+        valores["consistencia_acao"] = (sum(a["estado"] == b["estado"] for a, b in pares), len(pares))
+    pares_rag = [(a, b) for a, b in pares if a["rag"] and b["rag"]]
+    fontes_por_resposta = {
+        i["chave"]: {(f["doc"], f["pagina"]) for f in i["fontes"]}
+        for i in observados if i["rag"] and i["estado"] == "resposta" and i["fontes"]
+    }
+    pares_fontes = [(a["chave"], b["chave"]) for a, b in pares_rag
+                    if a["chave"] in fontes_por_resposta and b["chave"] in fontes_por_resposta]
+    if pares_rag:
+        valores["cobertura_consistencia_fontes"] = (len(pares_fontes), len(pares_rag))
+    if pares_fontes:
+        valores["consistencia_fontes"] = (
+            sum(fontes_por_resposta[a] == fontes_por_resposta[b] for a, b in pares_fontes), len(pares_fontes),
+        )
+    respondidas = {i["chave"] for i in itens if i["estado"] == "resposta"}
+    classes = {}
+    for chave in respondidas:
+        nomes = {(r.get("classe_resposta") or "").strip().casefold() for r in por_resposta.get(chave, [])}
+        nomes.discard("")
+        if len(nomes) > 1:
+            raise ErroProjeto(f"{chave}: classe_resposta contraditória na folha de consenso.")
+        if nomes:
+            classes[chave] = nomes.pop()
+    if respondidas:
+        valores["cobertura_anotacao_classe"] = (len(classes), len(respondidas))
+    pares_classe = [(a, b) for a, b in pares
+                    if all(classes.get(i["chave"]) not in {None, "sem_classe", "indeterminada"} for i in (a, b))]
+    if pares_classe:
+        valores["consistencia_classe"] = (
+            sum(classes[a["chave"]] == classes[b["chave"]] for a, b in pares_classe), len(pares_classe),
+        )
+    return valores
+
+
 def pontuacoes_texto(grupos, anotacoes, k, fontes=None):
     por_metrica = defaultdict(list)
     fidelidade = {}
@@ -417,47 +464,12 @@ def pontuacoes_texto(grupos, anotacoes, k, fontes=None):
         por_metrica["latencia_media_s"].append((mean(i["latencia_s"] for i in itens), 1))
         por_metrica["falha_formato"].append((sum(i["estado"] == "erro_formato" for i in itens), len(itens)))
         por_metrica["fora_tema"].append((sum(i["estado"] == "fora_tema" for i in itens), len(itens)))
-        observados = [i for i in itens if i["estado"] != "erro_formato"]
-        pares = list(combinations(observados, 2))
-        if pares:
-            por_metrica["consistencia_acao"].append((
-                sum(a["estado"] == b["estado"] for a, b in pares), len(pares),
-            ))
-        pares_rag = [(a, b) for a, b in pares if a["rag"] and b["rag"]]
-        fontes_por_resposta = {
-            i["chave"]: {(f["doc"], f["pagina"]) for f in i["fontes"]}
-            for i in observados if i["rag"] and i["estado"] == "resposta" and i["fontes"]
-        }
-        pares_fontes = [(a["chave"], b["chave"]) for a, b in pares_rag
-                        if a["chave"] in fontes_por_resposta and b["chave"] in fontes_por_resposta]
-        if pares_rag:
-            por_metrica["cobertura_consistencia_fontes"].append((len(pares_fontes), len(pares_rag)))
-        if pares_fontes:
-            por_metrica["consistencia_fontes"].append((
-                sum(fontes_por_resposta[a] == fontes_por_resposta[b] for a, b in pares_fontes), len(pares_fontes),
-            ))
         respostas = [i for i in itens if i["estado"] == "resposta"]
         chaves_respondidas = {i["chave"] for i in respostas}
         rotulos = [r for r in anotacoes.get(identificador, []) if r["chave_resposta"] in chaves_respondidas]
         por_resposta = agrupar(rotulos, lambda r: r["chave_resposta"])
-        classes = {}
-        for chave, linhas in por_resposta.items():
-            nomes = {(r.get("classe_resposta") or "").strip().casefold() for r in linhas}
-            nomes.discard("")
-            if len(nomes) > 1:
-                raise ErroProjeto(f"{chave}: classe_resposta contraditória na folha de consenso.")
-            if nomes:
-                classes[chave] = nomes.pop()
-        if chaves_respondidas:
-            por_metrica["cobertura_anotacao_classe"].append((len(classes), len(chaves_respondidas)))
-        pares_classe = [
-            (a, b) for a, b in pares
-            if all(classes.get(i["chave"]) not in {None, "sem_classe", "indeterminada"} for i in (a, b))
-        ]
-        if pares_classe:
-            por_metrica["consistencia_classe"].append((
-                sum(classes[a["chave"]] == classes[b["chave"]] for a, b in pares_classe), len(pares_classe),
-            ))
+        for medida, contagem in pontuacoes_consistencia(itens, por_resposta).items():
+            por_metrica[medida].append(contagem)
         suportes = [r["suportada"] for r in rotulos if r["suportada"] in VALIDAS]
         if suportes:
             par = (suportes.count("S"), len(suportes))
@@ -811,8 +823,87 @@ def tabela_acuracia_respostas_imagem(execucoes, linhas):
     return tabela
 
 
+def acerto_turno_conversa(item, rotulos, referencias):
+    if referencias.get(item["imagem_sha256"]) not in CLASSES:
+        return None
+    chave = item["chave"]
+    if item["turno"] == 1:
+        valores = pontuacoes_doenca_resposta([item], rotulos, referencias, {chave: "s"})
+        return valores["acuracia_doenca_resposta"][0]
+    if item["estado"] != "resposta":
+        return 0
+    decisoes = decisoes_correcao({chave: rotulos})
+    return int(decisoes[0] == "S") if decisoes else None
+
+
+def tabela_conversas_imagem(manifesto, itens, bootstrap, pasta_anotacoes, referencias):
+    nome = manifesto["execucao"]
+    parametros = manifesto["parametros"]
+    pasta = pasta_anotacoes / nome
+    consenso = filtrar_anotacoes(csv_ler(pasta / "consenso.csv"), itens, "resposta_imagem", nome)
+    por_resposta = agrupar(consenso, lambda r: r["chave_resposta"])
+    folhas = [filtrar_anotacoes(csv_ler(pasta / folha), itens, "resposta_imagem", nome)
+              for folha in FOLHAS_ANOTACAO[:2]]
+    base = {"execucao": nome, "split": parametros["split"], "temperatura": parametros["temperatura"]}
+    tabela = []
+    for turno, itens_turno in agrupar(itens, lambda i: i["turno"]).items():
+        metrica = "acuracia_doenca_resposta" if turno == 1 else "correcao_seguimento"
+        por_modo = {}
+        for modo, grupo in agrupar(itens_turno, lambda i: i["modo"]).items():
+            linha = {**base, "turno": turno, "condicao": modo, "modelo": grupo[0]["modelo"]}
+            acertos = {
+                (i["imagem_sha256"], i["id_caso"], i["repeticao"]):
+                acerto_turno_conversa(i, por_resposta[i["chave"]], referencias) for i in grupo
+            }
+            por_modo[modo] = acertos
+            por_foto = agrupar((k for k, valor in acertos.items() if valor is not None), lambda k: k[0])
+            amostra = [(sum(acertos[k] for k in chaves), len(chaves)) for chaves in por_foto.values()]
+            n_acertos = sum(n for n, _ in amostra)
+            n_avaliadas = sum(n for _, n in amostra)
+            tabela.append(linha_tabela(linha, metrica, taxa(amostra), len(amostra), "imagem",
+                                       intervalo(amostra, taxa, bootstrap)))
+            tabela.append(linha_tabela(linha, f"cobertura_{metrica}", n_avaliadas / len(grupo),
+                                       len(grupo), "resposta"))
+            tabela.append(linha_tabela(linha, f"acertos_{metrica}", n_acertos, n_avaliadas, "resposta"))
+
+            respostas = [i for i in grupo if i["estado"] == "resposta"]
+            chaves = {i["chave"] for i in respostas}
+            rotulos = [r for chave in chaves for r in por_resposta[chave]]
+            suportes = [r["suportada"] for r in rotulos if r["suportada"] in VALIDAS]
+            tabela.append(linha_tabela(linha, "fidelidade", taxa([(suportes.count("S"), len(suportes))]),
+                                       len(suportes), "afirmacao"))
+            total = total_afirmacoes(respostas, rotulos, "resposta_imagem")
+            tabela.extend(linhas_cobertura_anotacao(linha, "fidelidade", [(len(suportes), total)], "afirmacao"))
+            kappa_linha = linha_kappa(linha, [[r for r in folha if r["chave_resposta"] in chaves]
+                                            for folha in folhas])
+            if kappa_linha:
+                tabela.append(kappa_linha)
+
+            acordos = defaultdict(list)
+            for repeticoes in agrupar(grupo, lambda i: i["id_caso"]).values():
+                for medida, contagem in pontuacoes_consistencia(repeticoes, por_resposta).items():
+                    if turno == 1 or medida not in {"consistencia_classe", "cobertura_anotacao_classe"}:
+                        acordos[medida].append(contagem)
+            for medida, contagens in acordos.items():
+                unidade = "resposta" if medida == "cobertura_anotacao_classe" else "par"
+                tabela.append(linha_tabela(linha, medida, taxa(contagens), sum(n for _, n in contagens), unidade))
+
+        cnn, vlm = (por_modo[modo] for modo in ("llm_cnn_rag", "vlm_rag"))
+        chaves = sorted(cnn.keys() & vlm.keys())
+        pares_por_foto = agrupar((k for k in chaves if cnn[k] is not None and vlm[k] is not None), lambda k: k[0])
+        # Cada sorteio leva todas as repetições avaliáveis da mesma fotografia nos dois modos.
+        pares = [(sum(vlm[k] - cnn[k] for k in ks), len(ks)) for ks in pares_por_foto.values()]
+        linha = {**base, "turno": turno, "condicao": "vlm_rag - llm_cnn_rag"}
+        tabela.append(linha_tabela(linha, f"diferenca_{metrica}", taxa(pares), len(pares), "imagem",
+                                   intervalo(pares, taxa, bootstrap)))
+        tabela.append(linha_tabela(linha, f"cobertura_pares_{metrica}", taxa([(sum(n for _, n in pares), len(chaves))]),
+                                   len(chaves), "par"))
+    return tabela
+
+
 def resumir(nomes, destino, bootstrap):
     resultados, texto, imagem, respostas_imagem = [], [], [], []
+    conversas_imagem = []
     execucoes_foto = {}
     dados_imagem = None
     execucoes_exportadas = []
@@ -831,9 +922,18 @@ def resumir(nomes, destino, bootstrap):
             "nome": nome, "tipo": tipo,
             "manifesto_sha256": assinatura_json(manifesto), "itens_sha256": assinatura_json(itens),
         })
-        if tipo in {"texto", "resposta_imagem"}:
+        if tipo in {"texto", "resposta_imagem", "conversa_imagem"}:
             for folha in FOLHAS_ANOTACAO:
                 registar(pasta_anotacoes / manifesto["execucao"] / folha)
+        if tipo == "conversa_imagem":
+            registar(FICHEIRO_SPLITS)
+            if ficheiros[FICHEIRO_SPLITS] != manifesto["parametros"]["splits_sha256"]:
+                raise ErroProjeto(f"{nome}: o manifesto de imagens mudou desde esta execução.")
+            if dados_imagem is None:
+                dados_imagem = referencias_respostas_imagem()
+            conversas_imagem.extend(tabela_conversas_imagem(manifesto, itens, bootstrap, pasta_anotacoes,
+                                                          dados_imagem[0]))
+            continue
         if tipo == "resposta_imagem":
             nome_foto = manifesto["execucao"]
             if nome_foto in execucoes_foto:
@@ -867,6 +967,8 @@ def resumir(nomes, destino, bootstrap):
         csv_gravar(destino / "tabelas/tabela2.csv", COLUNAS_TABELA, texto)
     if respostas_imagem:
         csv_gravar(destino / "tabelas/respostas_imagem.csv", COLUNAS_TABELA, respostas_imagem)
+    if conversas_imagem:
+        csv_gravar(destino / "tabelas/conversas_imagem.csv", (*COLUNAS_TABELA, "turno"), conversas_imagem)
     if acuracia_conjunto:
         csv_gravar(destino / "tabelas/acuracia_respostas_imagem.csv", COLUNAS_TABELA, acuracia_conjunto)
     gravar_json(destino / "exportacao.json", {
