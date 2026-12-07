@@ -5,7 +5,7 @@ embeddings_modelo: "BAAI/bge-m3"  # SentenceTransformers; não usa o Ollama
 reranker_modelo: "BAAI/bge-reranker-v2-m3"
 pesquisa: hibrida
 k_candidatos: 10
-limiar_reranker: 0.607
+limiar_reranker: 0.80
 qdrant_colecao: videira_fitossanidade
 ollama_url: "http://127.0.0.1:11434"
 timeout_segundos: 240

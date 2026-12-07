@@ -36,7 +36,7 @@ class Config(BaseModel):
     reranker_modelo: str = "BAAI/bge-reranker-v2-m3"
     pesquisa: Literal["denso", "hibrida"] = "hibrida"
     k_candidatos: int = Field(default=10, ge=1)
-    limiar_reranker: float = Field(default=0.607, ge=0, le=1)
+    limiar_reranker: float = Field(default=0.80, ge=0, le=1)
     qdrant_colecao: str = "videira_fitossanidade"
     confianca_visual_minima: float = Field(ge=0, le=1)
     prompt: str
