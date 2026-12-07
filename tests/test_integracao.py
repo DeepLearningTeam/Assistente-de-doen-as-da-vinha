@@ -1,5 +1,4 @@
 """Testes locais: Qdrant real em memória; modelos substituídos por dados de ensaio."""
-import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -46,15 +45,9 @@ class RerankerEnsaio:
 
 
 def modelo_ensaio(config, mensagens, esquema, **kwargs):
-    if esquema is rag.Ambito:
-        pedido = json.loads(mensagens[-1].content)
-        return rag.Ambito(tema="viticultura", seguimento=False,
-                          consulta=pedido["mensagem"])
     if esquema is rag.GeracaoDocumental:
         texto = "O fungo pode entrar por feridas de poda."
         return rag.GeracaoDocumental(resposta=[rag.Parte(texto, [1 if config.rag else 0])])
-    if esquema is rag.Verificacao:
-        return rag.Verificacao(suportada=True)
     return rag.GeracaoDocumental(resposta=[rag.Parte("O fungo pode entrar por feridas de poda.", [0])])
 
 
@@ -170,16 +163,6 @@ class Integracao(unittest.TestCase):
         with patch.object(indice, "obter_cliente", side_effect=AssertionError("Qdrant chamado")):
             resposta = rag.responder("O que é eutipiose?", "vlm", config=carregar_config("vlm"))
         self.assertEqual(resposta.estado, "resposta")
-
-    def test_verificacao_rejeita_afirmacao_sem_suporte(self):
-        def rejeitar(config, mensagens, esquema, **kwargs):
-            if esquema is rag.Verificacao:
-                return rag.Verificacao(suportada=False)
-            return modelo_ensaio(config, mensagens, esquema, **kwargs)
-        with patch.object(rag, "conversar", side_effect=rejeitar):
-            resposta = rag.responder("Por que feridas entra o fungo?", "llm_cnn_rag", config=self.cfg)
-        self.assertEqual(resposta.estado, "recusa")
-        self.assertEqual(resposta.motivo, "evidencia_insuficiente")
 
     def test_diagnostico_respeita_selecao_do_csv(self):
         with self.assertRaisesRegex(ErroProjeto, r"fora da seleção.*D07.*D10.*D14"):

@@ -15,7 +15,6 @@ from src.imagem import Visual
 CONDICOES = ("llm_cnn", "llm_rag_sem_limiar", "llm_cnn_rag")
 MODOS = (*CONDICOES, "vlm", "vlm_rag")
 PERGUNTA = "Por onde pode entrar o fungo associado à eutipiose?"
-AMBITO = rag.Ambito(tema="viticultura", seguimento=False, consulta=PERGUNTA)
 PASSAGEM = {
     "id": "ensaio:6", "doc": "D02", "pagina": 6, "titulo": "Documento de ensaio",
     "data": "2020", "entidade": "Ensaio", "contexto": "Portugal",
@@ -46,10 +45,8 @@ class ComparacaoGeracao(unittest.TestCase):
             for modo in CONDICOES:
                 config = carregar_config(modo).model_copy(update={"max_resposta_tokens": limite})
                 with self.subTest(modo=modo, limite=limite), \
-                        patch.object(rag, "decidir_ambito", return_value=AMBITO), \
                         patch.object(rag, "recuperar", return_value=[PASSAGEM]) as recuperar, \
                         patch.object(rag, "analisar_cnn") as cnn, \
-                        patch.object(rag, "confirmar_suporte", return_value=True), \
                         patch("src.modelos.cliente_chat") as cliente:
                     geracao = {"resposta": [{
                         "texto": "O fungo pode entrar por feridas de poda.", "passagens": [1 if config.rag else 0],
@@ -75,33 +72,29 @@ class ComparacaoGeracao(unittest.TestCase):
             self.assertTrue(all(p == parametros[0] for p in parametros))
             self.assertEqual(set(esquemas[0]["properties"]), {"resposta"})
 
-    def test_sistema_comum_preservado_na_reparacao_e_revisao(self):
+    def test_sistema_comum_preservado_na_reparacao(self):
         sistemas = []
         for modo in MODOS:
             config = carregar_config(modo)
             fontes = [1] if config.rag else []
             completa = ([rag.Parte("O fungo pode entrar por feridas de poda.", fontes)], "")
             tentativas = [([], "incompleta"), completa]
-            if config.recusa_reforcada:
-                tentativas.append(completa)
             with self.subTest(modo=modo), \
-                    patch.object(rag, "decidir_ambito", return_value=AMBITO), \
                     patch.object(rag, "recuperar", return_value=[PASSAGEM]), \
-                    patch.object(rag, "gerar_partes", side_effect=tentativas) as gerar, \
-                    patch.object(rag, "confirmar_suporte", side_effect=[False, True]):
+                    patch.object(rag, "gerar_partes", side_effect=tentativas) as gerar:
                 resposta = rag.responder(PERGUNTA, modo, config=config)
             self.assertEqual(resposta.estado, "resposta")
             for chamada in gerar.call_args_list:
                 mensagens = chamada.args[1]
                 self.assertEqual(sum(m.type == "system" for m in mensagens), 1)
                 sistemas.append(mensagens[0].content)
-            self.assertEqual(gerar.call_count, 3 if config.recusa_reforcada else 2)
+            self.assertEqual(gerar.call_count, 2)
         self.assertTrue(all(s == sistemas[0] for s in sistemas))
 
     def test_geracoes_adicionais_usam_o_mesmo_limite_configurado(self):
         for modo in MODOS:
             config = carregar_config(modo).model_copy(update={"max_resposta_tokens": 731})
-            for etapa in ("geracao", "completar_resposta", "revisao"):
+            for etapa in ("geracao", "completar_resposta"):
                 with self.subTest(modo=modo, etapa=etapa), patch.object(rag, "conversar") as modelo:
                     modelo.return_value = rag.GeracaoDocumental(
                         resposta=[rag.Parte("Uma resposta de ensaio.", [1 if config.rag else 0])],
@@ -121,12 +114,9 @@ class ComparacaoGeracao(unittest.TestCase):
             motor = "VLM" if config.gerador == "vlm" else "CNN"
             visual = Visual(motor=motor, estado="ok", classe="esca", confianca=0.8)
             with self.subTest(modo=modo), \
-                    patch.object(rag, "decidir_ambito", return_value=AMBITO.model_copy(update={"tema": "imagem"})), \
                     patch.object(rag, "analisar_cnn", return_value=visual), \
                     patch.object(rag, "analisar_vlm", return_value=visual), \
-                    patch.object(rag, "reformular_consulta_visual", return_value="Que sinais da esca se observam?"), \
                     patch.object(rag, "recuperar", return_value=[PASSAGEM]), \
-                    patch.object(rag, "confirmar_suporte", return_value=True), \
                     patch("src.modelos.cliente_chat") as cliente:
                 cliente.return_value.bind.return_value.invoke.return_value = SimpleNamespace(content=json.dumps({
                     "resposta": [{"texto": "Ensaio.", "passagens": [1 if config.rag else 0]}],
@@ -169,15 +159,12 @@ class ComparacaoGeracao(unittest.TestCase):
         imagem = Image.new("RGB", (8, 8), "green")
         visual = Visual(motor="VLM", estado="ok", classe="esca", confianca=0.8)
         completa = ([rag.Parte("Uma resposta de ensaio.", [1])], "")
-        with patch.object(rag, "decidir_ambito", return_value=AMBITO.model_copy(update={"tema": "imagem"})), \
-                patch.object(rag, "analisar_vlm", return_value=visual), \
-                patch.object(rag, "reformular_consulta_visual", return_value="Que sinais da esca se observam?"), \
+        with patch.object(rag, "analisar_vlm", return_value=visual), \
                 patch.object(rag, "recuperar", return_value=[PASSAGEM]), \
-                patch.object(rag, "gerar_partes", side_effect=[([], "incompleta"), completa, completa]) as gerar, \
-                patch.object(rag, "confirmar_suporte", side_effect=[False, True]):
+                patch.object(rag, "gerar_partes", side_effect=[([], "incompleta"), completa]) as gerar:
             resposta = rag.responder("Que sinais se observam?", "vlm_rag", imagem=imagem)
         self.assertEqual(resposta.estado, "resposta")
-        self.assertEqual(gerar.call_count, 3)
+        self.assertEqual(gerar.call_count, 2)
         sistemas, fotografias = [], []
         for chamada in gerar.call_args_list:
             mensagens = chamada.args[1]
@@ -186,9 +173,9 @@ class ComparacaoGeracao(unittest.TestCase):
                        for parte in m.content if parte["type"] == "image_url"]
             self.assertEqual(len(imagens), 1)
             fotografias.append(imagens[0])
-        self.assertEqual(sistemas, [sistemas[0]] * 3)
+        self.assertEqual(sistemas, [sistemas[0]] * 2)
         self.assertEqual(len(sistemas[0]), 1)
-        self.assertEqual(fotografias, [fotografias[0]] * 3)
+        self.assertEqual(fotografias, [fotografias[0]] * 2)
 
 
 if __name__ == "__main__":

@@ -294,7 +294,6 @@ class PassagemFonte(unittest.TestCase):
 
     def test_erro_formato_na_geracao_preserva_acertos_de_recuperacao(self):
         pergunta = self.pergunta["pergunta"]
-        ambito = rag.Ambito(tema="viticultura", seguimento=False, consulta=pergunta)
         passagem = {"doc": "D02", "pagina": 6, "texto": self.texto, "similaridade": 0.9,
                     "titulo": "Ensaio", "data": "2020", "contexto": ""}
         json_incompleto = '{"resposta": ['
@@ -304,27 +303,21 @@ class PassagemFonte(unittest.TestCase):
                 patch.object(rag, "recuperar", return_value=[passagem]) as pesquisar, \
                 patch("src.modelos.cliente_chat") as cliente:
             cliente.return_value.bind.return_value.invoke.side_effect = [
-                SimpleNamespace(content=ambito.model_dump_json()),
                 SimpleNamespace(content=json_incompleto),
-                SimpleNamespace(content="{"),
             ]
             pasta = Path(tmp)
-            for chave in ("falha_geracao", "falha_ambito"):
-                avaliar.gravar_item(pasta, chave, dados,
-                                    lambda: rag.responder(pergunta, dados["modo"], registar=True).model_dump())
-            depois, antes = (apoio.ler_json(pasta / f"itens/{chave}.json")
-                             for chave in ("falha_geracao", "falha_ambito"))
+            avaliar.gravar_item(pasta, "falha_geracao", dados,
+                                lambda: rag.responder(pergunta, dados["modo"], registar=True).model_dump())
+            depois = apoio.ler_json(pasta / "itens/falha_geracao.json")
         pesquisar.assert_called_once()
         self.assertEqual(depois["estado"], "erro_formato")
         self.assertEqual(depois["etapa_erro"], "geracao")
         self.assertEqual(depois["recuperadas"], [passagem])
         self.assertEqual(depois["chamadas"][-1]["saida_modelo"], json_incompleto)
-        self.assertEqual(antes["etapa_erro"], "ambito")
-        self.assertNotIn("recuperadas", antes)
-        valores, _ = metricas.pontuacoes_texto({"Q1": [depois, antes]}, {}, 5, self.carregar([self.fonte()]))
+        valores, _ = metricas.pontuacoes_texto({"Q1": [depois]}, {}, 5, self.carregar([self.fonte()]))
         for unidade in ("pagina", "passagem"):
             self.assertEqual(metricas.taxa(valores[f"recall_{unidade}@5"]), 1)
-            self.assertEqual(metricas.taxa(valores[f"cobertura_recall_{unidade}@5"]), 1 / 2)
+            self.assertEqual(metricas.taxa(valores[f"cobertura_recall_{unidade}@5"]), 1)
 
     def test_recall_distingue_pesquisa_vazia_omitida_e_sem_registo(self):
         dados = item(rag=True, referencia=self.pergunta, tipo="texto", split="validacao",
@@ -920,14 +913,13 @@ class PercursosAvaliacao(unittest.TestCase):
         self.assertIn('"sinais_observados": null', mensagens[-1].content)
         self.assertIsInstance(mensagens[-1].content, str)
 
-    def test_regra_documental_fica_identificada_sem_se_fazer_passar_por_pesquisa(self):
-        ambito = rag.Ambito(tema="viticultura", seguimento=False, consulta="Edital 2/2025")
-        with patch.object(rag, "decidir_ambito", return_value=ambito), patch.object(rag, "recuperar") as pesquisar:
-            r = rag.responder("Segundo o Edital 2/2025, que medidas se aplicam à vinha?", "llm_cnn_rag", registar=True)
-        self.assertEqual(r.motivo, "documento_ausente")
-        self.assertEqual(r.chamadas[-1]["origem"], "metadados_corpus")
-        self.assertTrue(r.chamadas[-1]["pesquisa_omitida"])
-        pesquisar.assert_not_called()
+    def test_ato_numerado_ausente_segue_a_pesquisa_e_o_limiar(self):
+        # Sem regra documental: a recusa vem do limiar do reranker, como nas outras perguntas.
+        pergunta = "Segundo o Edital 2/2025, que medidas se aplicam à vinha?"
+        with patch.object(rag, "recuperar", return_value=[]) as pesquisar:
+            r = rag.responder(pergunta, "llm_cnn_rag", registar=True)
+        self.assertEqual((r.estado, r.motivo), ("recusa", "similaridade"))
+        self.assertEqual(pesquisar.call_args.args[1], pergunta)
 
     def test_quatro_modos_mesma_foto_sem_historico_e_folhas_de_anotacao(self):
         with tempfile.TemporaryDirectory() as tmp:

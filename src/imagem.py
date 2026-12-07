@@ -14,7 +14,7 @@ from .cnn_resnet import prever
 
 CLASSES = {
     "saudavel": "Saudável",
-    "esca": "Esca",
+    "esca": "Esca (doença do lenho da videira)",
     "leaf_blight": "Mancha-das-folhas (leaf blight)",
     "black_rot": "Podridão-negra (black rot)",
 }

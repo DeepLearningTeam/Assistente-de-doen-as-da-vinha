@@ -41,50 +41,47 @@ Dois anotadores fazem a revisão independente de cada resposta, um por folha, e 
 
 ```mermaid
 flowchart TD
-    A["Pergunta e fotografia opcional"] --> K["Âmbito do pedido e necessidade de analisar a imagem"]
-    K --> B{"Modo selecionado"}
+    A["Pergunta e fotografia opcional"] --> B{"Modo selecionado"}
     B --> C["Qwen3 e CNN quando aplicável"]
     B --> D["Qwen2.5-VL"]
     C --> E{"RAG ativo"}
     D --> E
     E -->|Sim| F["BGE-M3 + BM25 + Qdrant + reranker"]
     E -->|Não| G["Geração direta"]
-    F --> H["Geração com evidência e verificação"]
+    F --> H["Geração com evidência"]
     G --> I["Conversa"]
     H --> I
 ```
 
-| Condição | Gerador | Análise da fotografia, quando pedida | Recuperação |
+| Condição | Gerador | Análise da fotografia | Recuperação |
 |---|---|---|---|
 | `llm_cnn` | Qwen3 | CNN | Não |
-| `llm_rag_sem_limiar` | Qwen3 | CNN | RAG sem corte nem verificação reforçada |
-| `llm_cnn_rag` | Qwen3 | CNN | RAG com corte e verificação reforçada |
+| `llm_rag_sem_limiar` | Qwen3 | CNN | RAG sem corte do reranker |
+| `llm_cnn_rag` | Qwen3 | CNN | RAG com corte do reranker |
 | `vlm` | Qwen2.5-VL | VLM | Não |
-| `vlm_rag` | Qwen2.5-VL | VLM | RAG com corte e verificação reforçada |
+| `vlm_rag` | Qwen2.5-VL | VLM | RAG com corte do reranker |
 
-As cinco condições aceitam perguntas textuais, mesmo com uma fotografia anexada. A análise visual é aplicada aos pedidos sobre a imagem e aos envios apenas com fotografia. A hipótese automática é apresentada em separado. A condição `llm_rag_sem_limiar` é experimental e não aparece na interface. Pode recusar quando não recupera passagens ou a geração falha.
+As cinco condições aceitam perguntas textuais e fotografias. A análise visual é aplicada a cada fotografia enviada ou reutilizada. Sem fotografia, um turno dentro de um caso visual reutiliza a hipótese do último turno desse caso no mesmo modo; uma nova fotografia inicia outro caso. A hipótese automática é apresentada em separado. A condição `llm_rag_sem_limiar` é experimental e não aparece na interface. Pode recusar quando não recupera passagens ou a geração falha.
 
 A comparação textual principal utiliza as três condições LLM com as mesmas perguntas, sem fotografia e com histórico vazio por item. Os dois modos VLM também podem ser avaliados nas mesmas perguntas. `avaliar imagem` compara classificação CNN/VLM no mesmo split. `avaliar respostas-imagem` compara, por predefinição, as respostas dos quatro modos à mesma pergunta e fotografia, com o mesmo hash e sem histórico; `--condicoes` permite selecionar um subconjunto.
 
 Todos os modos partilham um único prompt de sistema em português de Portugal, e o esquema e limite de resposta da secção 7. O sistema permite conhecimento próprio quando não existem passagens e exige evidência documental quando são fornecidas.
 
-Nos pedidos que usam a fotografia, o LLM recebe a mesma hipótese e probabilidades da CNN com e sem RAG, sem fotografia nem sinais observados, pelo que apresenta eventuais sintomas como sinais gerais a confirmar. Cada modo VLM analisa a mesma fotografia numa chamada própria com o mesmo procedimento. A aplicação e o avaliador codificam os novos anexos para o VLM a partir da fotografia original. A geração final recebe a fotografia e a hipótese, o estado e a descrição resultantes dessa chamada. As diferenças de configuração dentro de cada par ficam na recuperação, citações e recusa.
+Com fotografia, o LLM recebe a mesma hipótese e probabilidades da CNN com e sem RAG, sem fotografia nem sinais observados, pelo que apresenta eventuais sintomas como sinais gerais a confirmar. Cada modo VLM analisa a mesma fotografia numa chamada própria com o mesmo procedimento. A aplicação e o avaliador codificam os novos anexos para o VLM a partir da fotografia original. A geração final recebe a fotografia e a hipótese, o estado e a descrição resultantes dessa chamada. As diferenças de configuração dentro de cada par ficam na recuperação, citações e recusa.
 
-Reparações e revisões preservam o sistema comum, com instruções adicionais em mensagens de contexto. As etapas auxiliares de âmbito e observação visual mantêm parâmetros próprios. A comparação CNN/LLM com VLM envolve modelos e representações visuais diferentes.
+A reparação da resposta preserva o sistema comum, com instruções adicionais numa mensagem de contexto. A observação visual do VLM mantém parâmetros próprios. A comparação CNN/LLM com VLM envolve modelos e representações visuais diferentes.
 
 ### Perguntas e recusa
 
 O modelo recebe o enunciado. A referência, a página e a ação esperada nunca são usadas para formular o prompt nem para escolher a consulta. A aplicação mantém o histórico ao mudar de modo; para ensaios manuais é obrigatório começar uma conversa nova por condição e voltar a selecionar o modo (Nova conversa repõe LLM + CNN + RAG). Uma resposta com RAG no histórico pode informar uma condição sem RAG. As referências ficam apenas no registo da avaliação.
 
-Na aplicação, a etapa de âmbito interpreta primeiro a pergunta atual. Recorre ao histórico para esclarecer referências que ficarem em aberto. O RAG recupera até 10 candidatos por BGE-M3 normalizado e BM25 em português, funde por RRF no Qdrant e reordena por cross-encoder BGE-reranker-v2-m3 (máximo de 512 tokens por par). Conserva cinco passagens antes do corte para o Recall@5; a condição reforçada só fornece à geração as que atingem 0,80 no reranker. O corte é aplicado uma vez. A coluna `indexar` do corpus define os documentos elegíveis para a indexação e a pesquisa. A avaliação inspeciona a coleção e recusa payloads inválidos e documentos fora dessa seleção. A geração sintetiza os factos pertinentes ao pedido. Se a evidência não chegar, a resposta é uma recusa. Para cada afirmação documental, o programa valida os identificadores e apresenta as citações com documento, página física do PDF e data. Cada passagem citada tem o seu cartão, mesmo quando várias passagens pertencem à mesma página. A verificação automática usa os excertos citados. A fidelidade é avaliada por pessoas.
+A consulta RAG é a pergunta escrita, sem reescrita pelo modelo. Num caso visual com hipótese aceite, acrescenta-se o nome da hipótese. O histórico, até seis turnos na aplicação, segue para a geração e não altera a consulta. A aplicação não tem respostas próprias para saudações, temas alheios ou correções da hipótese: estes pedidos seguem o percurso comum e podem terminar em recusa. A mensagem de recusa indica o tipo de perguntas a que o assistente responde, e o painel visual avisa que as perguntas seguintes sem nova fotografia usam a hipótese do caso. O RAG recupera até 10 candidatos por BGE-M3 normalizado e BM25 em português, funde por RRF no Qdrant e reordena por cross-encoder BGE-reranker-v2-m3 (máximo de 512 tokens por par). Conserva cinco passagens antes do corte para o Recall@5; a condição reforçada só fornece à geração as que atingem 0,80 no reranker. O corte é aplicado uma vez. A coluna `indexar` do corpus define os documentos elegíveis para a indexação e a pesquisa. A avaliação inspeciona a coleção e recusa payloads inválidos e documentos fora dessa seleção. A geração sintetiza os factos pertinentes ao pedido. Se a evidência não chegar, a resposta é uma recusa. Para cada afirmação documental, o programa valida os identificadores e apresenta as citações com documento, página física do PDF e data. Cada passagem citada tem o seu cartão, mesmo quando várias passagens pertencem à mesma página. A fidelidade é avaliada por pessoas; não há verificação automática das afirmações.
 
-A recusa reforçada verifica nos metadados do corpus se os atos numerados requeridos pela consulta constam dos títulos selecionados para indexação. Uma menção desse ato noutro documento não é evidência do seu conteúdo. Na verificação das afirmações, as durações em horas, dias e semanas são comparadas na mesma unidade.
-
-O registo identifica `verificar_documento`, a origem nos metadados e se a pesquisa foi omitida. As taxas de recusa são também discriminadas pelo motivo e pelo tipo de pergunta, mantendo o denominador de todas as perguntas relevantes. A auditoria estática (`estudo.avaliar dados`) encontra menções a atos ausentes em quatro perguntas de recusa. A aplicação verifica o ato quando a interpretação o identifica como necessário à resposta. Novas perguntas de recusa exigem validação humana antes de integrar a avaliação.
+A recusa reforçada é apenas o corte do reranker. Há também recusa quando a geração devolve uma lista vazia ou falha o formato depois de uma reparação. As taxas de recusa são discriminadas pelo motivo e pelo tipo de pergunta, mantendo o denominador de todas as perguntas relevantes. A auditoria estática (`estudo.avaliar dados`) encontra menções a atos ausentes em quatro perguntas de recusa; o sistema não usa essa informação, e estas perguntas dependem do corte como as restantes. Novas perguntas de recusa exigem validação humana antes de integrar a avaliação.
 
 ## 6. Repetições e seeds
 
-Texto com três repetições a temperatura 0 e três a 0,7 por condição e por pergunta. Seeds de geração 42, 43 e 44. Âmbito, observação visual e verificação de fontes correm a temperatura 0. Visão usa apenas a divisão correspondente ao treino da CNN seed 1. A seed de geração VLM é 42, distinta da seed de treino e da seed de amostragem do holdout (2026).
+Texto com três repetições a temperatura 0 e três a 0,7 por condição e por pergunta. Seeds de geração 42, 43 e 44. A observação visual corre a temperatura 0. Visão usa apenas a divisão correspondente ao treino da CNN seed 1. A seed de geração VLM é 42, distinta da seed de treino e da seed de amostragem do holdout (2026).
 
 ## 7. Configuração e seleção de modelo
 
@@ -99,17 +96,28 @@ Ajustar prompts, tamanho dos chunks, número de passagens, limiares e outras esc
 | Corte reforçado | Score do reranker >= 0,80; sem corte na ablação |
 | Ingestão | Markdown por página, cabeçalhos, chunks 1200, sobreposição 200, mínimo 50 carateres; OCR registado |
 | Contexto de geração | 8192 tokens; até seis turnos na aplicação, zero nos ensaios |
-| Limite de geração | 1500 tokens por tentativa em todos os modos, com ou sem fotografia, incluindo reparações e revisões da resposta |
+| Limite de geração | 1500 tokens por tentativa em todos os modos, com ou sem fotografia, incluindo a reparação da resposta |
 | Formato de geração | JSON com até oito afirmações em `resposta`, cada uma com `texto` de até 360 carateres e `passagens` com até dez números. O prompt pede um facto curto por item. Em RAG, `passagens` contém os números das passagens citadas. Sem RAG, usa-se `[0]`. Uma lista vazia em `resposta` indica recusa. A resposta final reúne afirmações de texto idêntico e conserva as citações de todas as ocorrências. |
-| Etapas auxiliares | Âmbito 290 tokens, análise visual 360 e verificação documental 75. Todas a temperatura 0. |
+| Etapas auxiliares | Análise visual do VLM, 360 tokens a temperatura 0. |
 
-Os YAML são a referência dos parâmetros. A CNN é ResNet50, seed 1, entrada NHWC float32 `(1,224,224,3)`, EXIF/RGB/redimensionamento bilinear com padding preto e `preprocess_input` ResNet50 (BGR e médias ImageNet, sem dividir por 255). A saída já é softmax; Black_rot, Esca, Healthy, Leaf_blight, Outro são mapeados para black_rot, esca, saudavel, leaf_blight, outro, nesta ordem. Leaf_blight mantém o nome mancha-das-folhas, sem o equiparar a míldio. A regra fornecida rejeita `Outro` ou confiança máxima inferior a 0,58, antes da recuperação e geração da resposta. Quando aceita, a hipótese e as cinco probabilidades chegam ao LLM; `ok` não confirma um diagnóstico. Com uma hipótese aceite pela CNN ou pelo VLM, o modelo do próprio modo reescreve o pedido como pergunta autónoma com o nome da hipótese, que serve de consulta RAG. Se a reescrita omitir a hipótese, a classe é acrescentada ao pedido. A descrição do VLM segue para a geração e não entra na consulta. O limiar do reranker não se altera.
+Os YAML são a referência dos parâmetros. A CNN é ResNet50, seed 1, entrada NHWC float32 `(1,224,224,3)`, EXIF/RGB/redimensionamento bilinear com padding preto e `preprocess_input` ResNet50 (BGR e médias ImageNet, sem dividir por 255). A saída já é softmax; Black_rot, Esca, Healthy, Leaf_blight, Outro são mapeados para black_rot, esca, saudavel, leaf_blight, outro, nesta ordem. Leaf_blight mantém o nome mancha-das-folhas, sem o equiparar a míldio. A regra fornecida rejeita `Outro` ou confiança máxima inferior a 0,58, antes da recuperação e geração da resposta. Quando aceita, a hipótese e as cinco probabilidades chegam ao LLM; `ok` não confirma um diagnóstico. Com uma hipótese aceite pela CNN ou pelo VLM, a consulta RAG é o pedido seguido do nome da hipótese. Cada classe tem um nome em português com contexto, presente no corpus: Esca (doença do lenho da videira), Mancha-das-folhas (leaf blight) e Podridão-negra (black rot). A descrição do VLM segue para a geração e não entra na consulta.
+
+### Decisões tomadas na validação e no piloto
+
+Registadas antes da execução do teste, a partir de ensaios com uma repetição a temperatura 0 e sem anotação humana.
+
+- **Pesquisa com a pergunta escrita.** Retirou-se a etapa de âmbito, que reescrevia a pergunta com o modelo antes da pesquisa e classificava o pedido. Nas execuções de comparação, pediu fotografia a perguntas só de texto (1 a 3 das 20 de validação) e tornava a consulta dependente de uma geração.
+- **Sem verificação automática das afirmações.** O verificador com o próprio modelo aceitou as 45 respostas que avaliou nas execuções de comparação. A recusa reforçada passa a ser só o corte do reranker.
+- **Sem regra para atos numerados.** A regra recusava sem pesquisar quando o edital, despacho ou circular pedido não constava dos títulos indexados. Nas execuções de comparação, produziu as duas únicas recusas corretas, sem medir o mecanismo geral.
+- **Corte do reranker em 0,80.** Com a consulta igual à pergunta, a melhor pontuação foi de 0,147 a 0,812 nas cinco perguntas de recusa da validação e de 0,656 a 0,998 nas 15 respondíveis. O corte de 0,607 recusava 1/5. Com o corte de 0,80, a execução de validação em `llm_cnn_rag` teve 4/5 recusas corretas e 2/15 recusas indevidas: a Q007 pelo corte (0,656) e a Q005 por geração vazia, apesar de uma passagem com 0,954. A Q032 (0,812) passou o corte. Não se ajustou o corte para a Q005, porque a recusa não resulta da pesquisa. Preferiu-se um valor redondo ao intervalo ótimo nestas 20 perguntas (0,813 a 0,817).
+- **Usabilidade fora do percurso avaliado.** A orientação no texto de recusa e o aviso no painel visual substituem as respostas próprias da etapa de âmbito. Não alteram estados, consultas nem passagens. Nas perguntas de texto sem histórico, a validação deve coincidir com a da versão sem estas alterações, salvo a variação do próprio modelo entre execuções. Nas conversas, o texto da recusa passa ao histórico do turno seguinte.
+- **Nome da classe esca na consulta visual.** Decidido no piloto de conversas. A pontuação depende só da pergunta e da hipótese, não da fotografia. Era a única classe sem contexto: «leaf blight» não ocorre no corpus, que usa «mancha-das-folhas», e o rótulo de black rot já incluía «podridão-negra». Nas quatro perguntas do piloto, o nome «Esca» isolado obteve 0,23 a 0,29. Acrescentar «na videira» a todas as hipóteses deu 0,53 a 0,96, com a primeira pergunta abaixo do corte e no documento da mancha-das-folhas (D15). O rótulo «Esca (doença do lenho da videira)», sem sufixo, deu 0,86 a 0,98, sempre com D02 no topo. Sem sufixo, black rot ficou entre 0,96 e 0,98 e mancha-das-folhas entre 0,85 e 0,94, todos acima do corte. A medição usou as mesmas perguntas que motivaram a escolha; por isso é otimista.
 
 ## 8. Análises previstas
 
 O bootstrap usa 1 000 amostras com IC de 95%, por pergunta ou imagem, mantendo juntas as repetições da mesma unidade. Na classificação, a reamostragem é estratificada pela classe verdadeira, preservando a contagem de cada classe. Quando os IDs coincidem, a CNN e o VLM usam os mesmos sorteios de imagens.
 
-O ensaio complementar de conversas compara LLM + CNN + RAG e VLM + RAG nos mesmos pares de perguntas por fotografia. Cada repetição começa sem histórico e usa a primeira resposta no seguimento. O resumo estima a acurácia da doença no primeiro turno, a correção no segundo e a estabilidade entre repetições. A diferença entre modos usa bootstrap emparelhado por fotografia. O piloto serve de ensaio funcional e a comparação final usa casos reservados definidos antes da execução.
+O ensaio complementar de conversas compara LLM + CNN + RAG e VLM + RAG nos mesmos pares de perguntas por fotografia. Cada repetição começa sem histórico e usa a primeira resposta no seguimento. O resumo estima a acurácia da doença no primeiro turno, a correção no segundo e a estabilidade entre repetições. A diferença entre modos usa bootstrap emparelhado por fotografia. O piloto serve de ensaio funcional e a comparação final usa casos reservados definidos antes da execução. No piloto, P01 e P03 são fotografias da validação; P02, P04 e P05 pertencem ao treino da CNN (seed 1), pelo que a identificação da CNN nesses casos não é interpretável.
 
 As métricas só abrangem os itens executados ou anotados indicados nas tabelas. O catálogo de alucinações regista afirmação, fonte real, tipo de erro, correção e efeito observado.
 

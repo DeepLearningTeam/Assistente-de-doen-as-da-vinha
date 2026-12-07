@@ -30,7 +30,7 @@ python -m estudo.metricas resumir --execucoes texto-validacao
 
 O mesmo comando com o mesmo nome retoma uma execução interrompida compatível. Alterações ao código, parâmetros, dados ou protocolo exigem um nome novo. Os resumos ficam em `estudo/execucoes/<execucao>/metricas/`. Para a exportação do relatório, indicar todas as execuções selecionadas numa única chamada de `resumir`, com um destino novo, por exemplo `--execucoes texto-final visao-final --destino .\estudo\execucoes\exportacao-final`. O ficheiro `exportacao.json` identifica as execuções e as versões dos dados utilizados. As folhas de anotação permanecem em `estudo/paper/fidelidade/<execucao>/`. Depois de concluída a geração, os dois anotadores preenchem as folhas separadamente e registam o consenso. O resumo calcula as métricas humanas a partir dessas folhas. Consultar [PROTOCOLO.md](../PROTOCOLO.md) e [instruções de anotação](paper/fidelidade/README.md).
 
-A condição intermédia `llm_rag_sem_limiar`, incluída também por predefinição, conserva a recuperação e as citações, mas desliga o corte e a verificação de suporte. A avaliação de recuperação documental integrada utiliza o CSV central:
+A condição intermédia `llm_rag_sem_limiar`, incluída também por predefinição, conserva a recuperação e as citações, mas desliga o corte do reranker. A avaliação de recuperação documental integrada utiliza o CSV central:
 
 ```powershell
 .\.venv\Scripts\python.exe -m estudo.avaliar_recuperacao --split validacao --modo hibrida --reranker --saida estudo/execucoes/recuperacao-validacao.csv
@@ -116,7 +116,7 @@ O comando `imagem` anterior mede **classificação**, não a qualidade da respos
 .\.venv\Scripts\python.exe -m estudo.avaliar respostas-imagem --execucao respostas-foto-validacao --foto ".\estudo\dados\imagens\Esca\Esca_0.jpg" --pergunta "Que doença poderá explicar os sinais desta folha de videira?"
 ```
 
-O ficheiro tem de existir. Cada condição começa sem histórico e guarda o hash da mesma imagem, os prompts e a resposta em `estudo/execucoes/`. Todos os modos partilham o prompt de sistema, as instruções gerais, o esquema JSON e o limite `max_resposta_tokens` descritos na secção [Avaliar respostas de texto](#avaliar-respostas-de-texto), incluindo reparações e revisões. Quando o pedido usa a fotografia, cada modo VLM analisa-a numa chamada própria com o mesmo procedimento. O gerador usa essa observação e a fotografia. O modo RAG acrescenta as passagens documentais. Nos modos LLM, a CNN fornece a mesma hipótese e probabilidades com e sem RAG, sem fotografia nem descrição de sinais observados ao gerador. A classificação CNN e a observação inicial do VLM mantêm os seus contratos próprios. Para avaliar apenas o par VLM, utilizar `--condicoes vlm vlm_rag`, sem exigir os pesos CNN.
+O ficheiro tem de existir. Cada condição começa sem histórico e guarda o hash da mesma imagem, os prompts e a resposta em `estudo/execucoes/`. Todos os modos partilham o prompt de sistema, as instruções gerais, o esquema JSON e o limite `max_resposta_tokens` descritos na secção [Avaliar respostas de texto](#avaliar-respostas-de-texto), incluindo a reparação. Com fotografia, cada modo VLM analisa-a numa chamada própria com o mesmo procedimento. O gerador usa essa observação e a fotografia. O modo RAG acrescenta as passagens documentais. Nos modos LLM, a CNN fornece a mesma hipótese e probabilidades com e sem RAG, sem fotografia nem descrição de sinais observados ao gerador. A classificação CNN e a observação inicial do VLM mantêm os seus contratos próprios. Para avaliar apenas o par VLM, utilizar `--condicoes vlm vlm_rag`, sem exigir os pesos CNN.
 
 Exportar as folhas e resumir as anotações:
 
@@ -136,7 +136,7 @@ Cada execução corresponde a um par fotografia/pergunta. Para resumir um conjun
 
 ### Comparar conversas com fotografia
 
-O CSV `estudo/dados/perguntas/casos_conversa.csv` reúne os cinco casos do piloto, com uma fotografia e duas perguntas por caso. Os caminhos das fotografias são relativos a `estudo/dados/imagens/`. O caso P01 usa uma imagem `Outro` da validação para ensaiar a rejeição. A seleção `--caso P03` permite ensaiar o percurso com uma folha de videira da validação.
+O CSV `estudo/dados/perguntas/casos_conversa.csv` reúne os cinco casos do piloto, com uma fotografia e duas perguntas por caso. Os caminhos das fotografias são relativos a `estudo/dados/imagens/`. O caso P01 usa uma imagem `Outro` da validação para ensaiar a rejeição. P03 também é da validação; P02, P04 e P05 pertencem ao treino da CNN (seed 1), pelo que a identificação da CNN nesses casos não deve ser interpretada. A seleção `--caso P03` permite ensaiar o percurso com uma folha de videira da validação.
 
 ```powershell
 .\.venv\Scripts\python.exe -m estudo.avaliar_conversas --execucao conversas-piloto --caso P03

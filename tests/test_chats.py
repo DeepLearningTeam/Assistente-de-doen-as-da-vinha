@@ -11,7 +11,7 @@ from fastapi import FastAPI
 from gradio.state_holder import SessionState
 from PIL import Image
 
-from app.app import chat_gradio, criar_app, criar_tema, html_fontes, html_modelos
+from app.app import chat_gradio, criar_app, criar_tema, html_fontes, html_modelos, html_visual
 from src import chats, rag
 from src.apoio import ErroProjeto
 from src.config import carregar_config
@@ -109,6 +109,12 @@ class InterfaceTest(PastaConversasTest):
                 self.assertEqual("Embeddings RAG" in texto, config.rag)
                 self.assertEqual("CNN:" in texto, config.gerador == "llm")
 
+    def test_painel_visual_avisa_que_os_seguimentos_usam_a_hipotese(self):
+        base = {"motor": "CNN", "classe": "esca", "confianca": 0.8, "descricao": "", "probabilidades": {}}
+        self.assertIn("iniciar uma nova conversa", html_visual({**base, "estado": "ok"}))
+        self.assertNotIn("iniciar uma nova conversa", html_visual({**base, "estado": "incerta"}))
+        self.assertNotIn("iniciar uma nova conversa", html_visual({**base, "estado": "rejeitada", "classe": None}))
+
     def test_painel_sem_citacoes_nao_atribui_pesquisa(self):
         for motivo in ("formato", "documento_ausente"):
             with self.subTest(motivo=motivo):
@@ -125,11 +131,8 @@ class InterfaceTest(PastaConversasTest):
                      for n, texto in enumerate(textos, 1)]
         partes = [rag.Parte(textos[0], [1]), rag.Parte(textos[1], [2]),
                   rag.Parte("As feridas são pontos de entrada.", [1])]
-        ambito = rag.Ambito(tema="viticultura", seguimento=False, consulta=turno["pergunta"])
-        with patch.object(rag, "decidir_ambito", return_value=ambito), \
-                patch.object(rag, "recuperar", return_value=passagens), \
-                patch.object(rag, "gerar_partes", return_value=(partes, "")), \
-                patch.object(rag, "confirmar_suporte", return_value=True):
+        with patch.object(rag, "recuperar", return_value=passagens), \
+                patch.object(rag, "gerar_partes", return_value=(partes, "")):
             resposta = rag.responder(turno["pergunta"], turno["modo"])
         turno["resposta"] = resposta.model_dump()
         self.assertEqual([f["id"] for f in resposta.fontes], ["trecho-1", "trecho-2"])

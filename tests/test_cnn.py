@@ -14,11 +14,6 @@ from src.config import carregar_config
 from src.imagem import analisar_cnn, config_cnn, descodificar_imagem
 
 
-def consulta_concatenada(config, pedido, hipotese, registo):
-    # Substitui a reformulação pelo modelo quando o teste verifica outra etapa.
-    return f"{pedido} {hipotese}"
-
-
 class ContratoCNN(unittest.TestCase):
     def test_configuracao_limitada_ao_contrato_resnet(self):
         config = config_cnn()
@@ -225,10 +220,9 @@ class LigacaoAssistenteCNN(unittest.TestCase):
                                                  "leaf_blight": 0.7, "outro": 0.05})
 
     def test_rejeicao_cnn_termina_antes_de_recuperar_ou_gerar(self):
-        ambito = rag.Ambito(tema="imagem", seguimento=False, consulta="Que folha é esta?")
         rejeitada = self.visual.model_copy(update={"estado": "rejeitada", "classe": None})
         for modo in ("llm_cnn", "llm_cnn_rag"):
-            with self.subTest(modo=modo), patch.object(rag, "decidir_ambito", return_value=ambito), \
+            with self.subTest(modo=modo), \
                     patch.object(rag, "analisar_cnn", return_value=rejeitada), \
                     patch.object(rag, "recuperar") as recuperar, patch.object(rag, "gerar_partes") as gerar:
                 resposta = rag.responder("Que folha é esta?", modo, imagem=self.imagem)
@@ -238,15 +232,13 @@ class LigacaoAssistenteCNN(unittest.TestCase):
             gerar.assert_not_called()
 
     def test_cnn_chega_ao_llm_e_consulta_rag_quando_o_pedido_e_visual(self):
-        ambito = rag.Ambito(tema="imagem", seguimento=False, consulta="Que sinais devo confirmar nesta folha?")
         for modo in ("llm_cnn", "llm_cnn_rag"):
             cfg = carregar_config(modo)
-            with self.subTest(modo=modo), patch.object(rag, "decidir_ambito", return_value=ambito), \
+            with self.subTest(modo=modo), \
                  patch.object(rag, "analisar_cnn", return_value=self.visual), \
-                 patch.object(rag, "reformular_consulta_visual", side_effect=consulta_concatenada), \
                  patch.object(rag, "recuperar", return_value=[]) as recuperar, \
                  patch.object(rag, "gerar_partes", return_value=([rag.Parte("É uma hipótese.", [])], "")) as gerar:
-                r = rag.responder(ambito.consulta, modo, imagem=self.imagem, config=cfg)
+                r = rag.responder("Que sinais devo confirmar nesta folha?", modo, imagem=self.imagem, config=cfg)
             if cfg.rag:
                 self.assertIn("Mancha-das-folhas (leaf blight)", recuperar.call_args.args[1])
                 self.assertNotIn("míldio", r.consulta.lower())
@@ -260,17 +252,16 @@ class LigacaoAssistenteCNN(unittest.TestCase):
         anterior = self.visual.model_copy(update={"classe": "esca"})
         historico = [{"pergunta": "Folha anterior?", "modo": "llm_cnn_rag", "resposta": rag.Resposta(
             estado="resposta", texto="Hipótese de esca.", visual=anterior).model_dump()}]
-        ambito = rag.Ambito(tema="imagem", seguimento=True, consulta="Sinais na folha?")
         for imagem in (None, self.imagem):
-            decisao = ambito if imagem is not None else rag.SeguimentoVisual(mesma_folha=True)
-            with self.subTest(com_foto=imagem is not None), patch.object(rag, "conversar", return_value=decisao), \
+            # Sem fotografia nova, a hipótese vem do turno anterior sem qualquer chamada ao modelo.
+            with self.subTest(com_foto=imagem is not None), patch.object(rag, "conversar") as modelo, \
                  patch.object(rag, "analisar_cnn", return_value=self.visual) as cnn, \
-                 patch.object(rag, "reformular_consulta_visual", side_effect=consulta_concatenada), \
                  patch.object(rag, "recuperar", return_value=[]) as recuperar:
-                r = rag.responder(ambito.consulta, "llm_cnn_rag", historico, imagem)
+                r = rag.responder("Sinais na folha?", "llm_cnn_rag", historico, imagem)
+            modelo.assert_not_called()
             if imagem is None:
                 self.assertIsNone(r.visual)
-                self.assertEqual(recuperar.call_args.args[1], "Sinais na folha? Esca")
+                self.assertEqual(recuperar.call_args.args[1], "Sinais na folha? Esca (doença do lenho da videira)")
                 cnn.assert_not_called()
             else:
                 self.assertNotIn("Esca", recuperar.call_args.args[1])
@@ -278,16 +269,12 @@ class LigacaoAssistenteCNN(unittest.TestCase):
                 self.assertIn("leaf blight", r.consulta)
 
     def test_vlm_e_texto_nao_dependem_da_cnn(self):
-        ambito = rag.Ambito(tema="imagem", seguimento=False, consulta="Folha?")
         for modo in ("llm_cnn", "llm_cnn_rag", "vlm", "vlm_rag"):
             imagens = (None, self.imagem) if modo.startswith("vlm") else (None,)
             for imagem in imagens:
                 with self.subTest(modo=modo, foto=imagem is not None), \
-                     patch.object(rag, "decidir_ambito",
-                                  return_value=ambito if imagem else ambito.model_copy(update={"tema": "viticultura"})), \
                      patch.object(rag, "analisar_cnn", side_effect=AssertionError("CNN chamada")), \
                      patch.object(rag, "analisar_vlm", return_value=self.visual.model_copy(update={"motor": "VLM"})), \
-                     patch.object(rag, "reformular_consulta_visual", side_effect=consulta_concatenada), \
                      patch.object(rag, "recuperar", return_value=[]), \
                      patch.object(rag, "gerar_partes", return_value=([rag.Parte("Resposta.", [])], "")):
                     rag.responder("Folha?", modo, imagem=imagem)

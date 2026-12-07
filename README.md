@@ -243,9 +243,9 @@ Introduzir uma pergunta, anexar uma fotografia JPG ou PNG, ou combinar as duas e
 | VLM | Qwen2.5-VL | Qwen2.5-VL | Não |
 | VLM + RAG | Qwen2.5-VL | Qwen2.5-VL | Sim |
 
-A análise de uma nova fotografia inicia outro caso na mesma conversa. A opção **Voltar a usar a última fotografia** está disponível quando a imagem do último turno com fotografia ficou guardada. A hipótese visual aparece em separado e deve ser confirmada. Nos modos CNN, imagens classificadas como `Outro` ou com baixa confiança são rejeitadas. Os critérios estão no [protocolo](PROTOCOLO.md#7-configuração-e-seleção-de-modelo).
+A análise de uma nova fotografia inicia outro caso na mesma conversa. Sem nova fotografia, as perguntas seguintes no mesmo modo usam a hipótese desse caso na pesquisa, como indica o painel **Identificação visual**; para outro assunto, iniciar uma **Nova conversa**. A opção **Voltar a usar a última fotografia** está disponível quando a imagem do último turno com fotografia ficou guardada. A hipótese visual aparece em separado e deve ser confirmada. Nos modos CNN, imagens classificadas como `Outro` ou com baixa confiança são rejeitadas. Os critérios estão no [protocolo](PROTOCOLO.md#7-configuração-e-seleção-de-modelo).
 
-Mudar de modo mantém o histórico. Para comparar modos, iniciar uma **Nova conversa** por condição e selecionar o modo pretendido. Uma nova conversa repõe LLM + CNN + RAG. As conversas são guardadas automaticamente após cada resposta em `data/chats/`.
+Saudações e pedidos fora da viticultura seguem o percurso comum e recebem a mensagem de recusa, que indica o tipo de perguntas a que o assistente responde. Uma correção escrita da hipótese visual fica no histórico, mas não altera a pesquisa. Mudar de modo mantém o histórico. Para comparar modos, iniciar uma **Nova conversa** por condição e selecionar o modo pretendido. Uma nova conversa repõe LLM + CNN + RAG. As conversas são guardadas automaticamente após cada resposta em `data/chats/`.
 
 Nos modos RAG, cada citação liga à página da fonte. O painel lateral mostra um cartão por passagem citada, com um excerto e os dados da fonte.
 
