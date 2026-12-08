@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 from typing import Annotated, Literal
 
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 
 from .apoio import ErroProjeto
@@ -88,13 +88,14 @@ def nota_visual(visual):
 
 def mensagens_resposta(config, pergunta, historico, visual, imagem, candidatos):
     mensagens = [SystemMessage(content=f"{config.prompt.strip()}\n\n{PROMPT_RESPOSTA}")]
-    for turno in historico:
-        mensagens.append(HumanMessage(content=turno["pergunta"][:900]))
-        mensagens.append(AIMessage(content=turno["resposta"]["texto"][:900]))
 
     # Os números são locais a este turno. Os dados completos vêm do índice.
     observacao = resumo_visual(visual)
     texto = pergunta
+    if historico:
+        # Só as perguntas anteriores: as respostas antigas não chegam à geração como se fossem factos.
+        anteriores = "\n".join(f"- {turno['pergunta'][:900]}" for turno in historico)
+        texto += f"\nPerguntas anteriores da conversa, só para esclarecer referências:\n{anteriores}"
     if observacao or imagem is not None:
         texto += "\nDistingue os sinais da imagem dos sintomas gerais. Apresenta a classe como hipótese."
         if config.gerador == "llm":

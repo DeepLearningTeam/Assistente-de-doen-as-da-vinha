@@ -163,8 +163,12 @@ class RespostasTest(unittest.TestCase):
             responder(pergunta, "llm_cnn_rag", [anterior])
         modelo.assert_not_called()
         self.assertEqual(pesquisa.call_args.args[1], pergunta)
-        # Sistema, turno anterior (pergunta e resposta) e pedido atual.
-        self.assertEqual(len(gerar.call_args.args[1]), 4)
+        # Sistema e pedido atual; do turno anterior segue só a pergunta, dentro do pedido.
+        mensagens = gerar.call_args.args[1]
+        self.assertEqual(len(mensagens), 2)
+        pedido = str(mensagens[-1].content)
+        self.assertIn("Que doença tem esta folha?", pedido)
+        self.assertNotIn("Hipótese anterior.", pedido)
 
 if __name__ == "__main__":
     unittest.main()
