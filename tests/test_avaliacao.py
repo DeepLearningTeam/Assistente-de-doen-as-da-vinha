@@ -7,6 +7,18 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+# Testes herdados da versão D: verificam o percurso por defeito. Sem âmbito (falha do modelo),
+# a versão alinhada comporta-se como a D. O âmbito tem testes próprios em test_ambito.py.
+_SEM_AMBITO = patch("src.rag.decidir_ambito", return_value=None)
+
+
+def setUpModule():
+    _SEM_AMBITO.start()
+
+
+def tearDownModule():
+    _SEM_AMBITO.stop()
+
 from PIL import Image
 
 from estudo import FICHEIRO_SPLITS, analise, avaliar, avaliar_recuperacao, metricas, preparar_cnn

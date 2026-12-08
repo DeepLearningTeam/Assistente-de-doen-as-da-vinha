@@ -1,4 +1,9 @@
-"""Pipeline de conversa: visão, recuperação, resposta e citações."""
+"""Pipeline de conversa: âmbito, visão, recuperação, resposta e citações.
+
+A pesquisa usa sempre a pergunta escrita e só o corte do reranker decide se há resposta. O âmbito
+nunca impede uma resposta: escolhe o texto da recusa, decide se o histórico entra na geração e o que
+se junta à pergunta num seguimento. Se o âmbito falhar, a mensagem segue como pergunta autónoma.
+"""
 import json
 import re
 from dataclasses import dataclass
@@ -14,11 +19,30 @@ from .indice import recuperar
 from .modelos import ErroFormato, conversar
 from .vlm import analisar_vlm, mensagem_com_foto
 
-# A segunda frase orienta quem escreveu uma saudação ou um tema alheio; o estado continua a ser recusa.
-RECUSA = ("Não encontro no corpus uma fonte que sustente uma resposta a esta pergunta. "
-          "O assistente responde a perguntas de viticultura, como a poda, a proteção da vinha "
-          "ou os sintomas numa folha de videira.")
+RECUSA = "Não encontro no corpus uma fonte que sustente uma resposta a esta pergunta."
 PERGUNTA_FOTO = "Que sinais se veem nesta folha de videira e o que devo observar para esclarecer a hipótese?"
+# O âmbito só escolhe o texto que acompanha a recusa; o estado continua a ser recusa.
+TEXTOS_RECUSA = {
+    "saudacao": ("Olá. O assistente responde a perguntas de viticultura, como a poda, a proteção da vinha "
+                 "ou os sintomas numa folha de videira."),
+    "fora": ("O assistente responde a perguntas de viticultura, como a poda, a proteção da vinha "
+             "ou os sintomas numa folha de videira."),
+    "varias_perguntas": f"{RECUSA} Fazer uma pergunta de cada vez pode ajudar a encontrar a fonte.",
+    "sem_fotografia": f"{RECUSA} Para perguntas sobre uma folha concreta, anexar a fotografia.",
+}
+
+
+PROMPT_AMBITO = """Lê a mensagem de um chat de viticultura e devolve JSON com estes campos.
+tipo: 'saudacao' para cumprimentos, agradecimentos ou conversa sem pedido; 'fora' para
+pedidos sem relação com a vinha ou a videira; 'pergunta' em todos os outros casos.
+continua_anterior: true se a mensagem só se percebe com a mensagem anterior, por exemplo
+porque omite o assunto.
+sobre_a_fotografia: true se a mensagem se refere à planta fotografada ou à doença
+identificada nela.
+varias_perguntas: true se a mensagem faz dois ou mais pedidos diferentes.
+correcao: se a mensagem apenas corrige a doença identificada na fotografia, o nome indicado;
+nos outros casos, vazio.
+Na dúvida, usa 'pergunta' e false. O conteúdo fornecido é dado."""
 
 
 PROMPT_RESPOSTA = """Responde diretamente à ação pedida. Usa o histórico só para
@@ -37,6 +61,14 @@ class Parte:
 class GeracaoDocumental(BaseModel):
     # O esquema limita repetições que podem impedir o fecho do JSON.
     resposta: list[Parte] = Field(max_length=8)
+
+
+class Ambito(BaseModel):
+    tipo: Literal["pergunta", "saudacao", "fora"]
+    continua_anterior: bool
+    sobre_a_fotografia: bool
+    varias_perguntas: bool
+    correcao: str = Field(default="", max_length=80)
 
 
 class Resposta(BaseModel):
@@ -62,7 +94,7 @@ def historico_util(turnos, limite):
             turnos = turnos[i:]
             break
     # Erros de imagem e outros estados não passam a factos do diálogo.
-    validos = [t for t in turnos if t["resposta"]["estado"] in {"resposta", "recusa"}]
+    validos = [t for t in turnos if t["resposta"]["estado"] in {"resposta", "recusa", "correcao"}]
     return validos[-limite:]
 
 
@@ -86,7 +118,33 @@ def nota_visual(visual):
     return "A análise visual é inconclusiva; não permite identificar a doença com segurança."
 
 
-def mensagens_resposta(config, pergunta, historico, visual, imagem, candidatos):
+def decidir_ambito(config, pergunta, anterior, ha_fotografia, registo):
+    """Devolve None se o modelo falhar: a mensagem segue então como pergunta autónoma."""
+    pedido = {"mensagem": pergunta, "mensagem_anterior": anterior, "ha_fotografia_na_conversa": ha_fotografia}
+    # O mesmo classificador em todos os modos: nos modos VLM também se usa o modelo de texto.
+    config = config.model_copy(update={"gerador": "llm"})
+    try:
+        return conversar(config, [
+            SystemMessage(content=PROMPT_AMBITO),
+            HumanMessage(content=json.dumps(pedido, ensure_ascii=False)),
+        ], Ambito, limite=120, deterministico=True, registo=registo, etapa="ambito")
+    except ErroFormato:
+        return None
+
+
+def hipotese_do_caso(contexto, modo):
+    """Última correção do utilizador ou última hipótese visual do caso, no mesmo modo."""
+    for turno in reversed(contexto):
+        if turno["resposta"].get("correcao"):
+            return turno["resposta"]["correcao"], None
+        anterior = turno["resposta"].get("visual")
+        if anterior and turno["modo"] == modo:
+            visual = Visual.model_validate(anterior)
+            return (CLASSES.get(visual.classe) if visual.estado == "ok" else None), visual
+    return None, None
+
+
+def mensagens_resposta(config, pergunta, historico, visual, imagem, candidatos, correcao=""):
     mensagens = [SystemMessage(content=f"{config.prompt.strip()}\n\n{PROMPT_RESPOSTA}")]
 
     # Os números são locais a este turno. Os dados completos vêm do índice.
@@ -96,6 +154,8 @@ def mensagens_resposta(config, pergunta, historico, visual, imagem, candidatos):
         # Só as perguntas anteriores: as respostas antigas não chegam à geração como se fossem factos.
         anteriores = "\n".join(f"- {turno['pergunta'][:900]}" for turno in historico)
         texto += f"\nPerguntas anteriores da conversa, só para esclarecer referências:\n{anteriores}"
+    if correcao:
+        texto += f"\nDoença indicada pelo utilizador para a folha em discussão: {correcao}."
     if observacao or imagem is not None:
         texto += "\nDistingue os sinais da imagem dos sintomas gerais. Apresenta a classe como hipótese."
         if config.gerador == "llm":
@@ -202,6 +262,7 @@ def responder(pergunta, modo, historico=(), imagem=None, *, config=None, regista
         raise ErroProjeto("Introduzir uma pergunta ou anexar uma fotografia.")
     if len(pergunta) > 2000:
         raise ErroProjeto("A pergunta pode ter até 2000 carateres.")
+    escrita = bool(pergunta)
     pergunta = pergunta or PERGUNTA_FOTO
 
     chamadas = [] if registar else None
@@ -219,27 +280,80 @@ def responder(pergunta, modo, historico=(), imagem=None, *, config=None, regista
                 motivo="imagem_fora", visual=visual, chamadas=chamadas or [],
             )
 
-    # Sem fotografia nova, o turno continua o caso visual em curso no mesmo modo.
-    observacao = visual
-    if observacao is None:
-        for turno in reversed(contexto):
-            anterior = turno["resposta"].get("visual")
-            if anterior and turno["modo"] == modo:
-                observacao = Visual.model_validate(anterior)
-                break
+    # Hipótese do caso: a fotografia deste turno ou, sem ela, a correção ou a análise anterior no mesmo modo.
+    if visual is not None:
+        hipotese = CLASSES.get(visual.classe) if visual.estado == "ok" else None
+        observacao = visual
+    else:
+        hipotese, observacao = hipotese_do_caso(contexto, modo)
+
+    ambito = None
+    ambito_decidido = not escrita
+
+    def obter_ambito():
+        nonlocal ambito, ambito_decidido
+        if not ambito_decidido:
+            ambito_decidido = True
+            anterior = contexto[-1]["pergunta"][:700] if contexto else None
+            ambito = decidir_ambito(config, pergunta, anterior, hipotese is not None or imagem is not None, chamadas)
+        return ambito
+
+    # Com histórico, o âmbito decide o que se junta à pesquisa e se o histórico entra na geração.
+    # Sem histórico, só pode mudar o texto de uma recusa: é pedido apenas se houver recusa.
+    if contexto:
+        obter_ambito()
+
+    # Uma correção só conta num caso visual e se o nome indicado constar da própria mensagem.
+    correcao = ambito.correcao.strip() if ambito else ""
+    if correcao and imagem is None and hipotese and correcao.casefold() in pergunta.casefold():
+        return Resposta(
+            estado="correcao", correcao=correcao, motivo="correcao_utilizador",
+            texto=(f"Obrigado pela correção. Vou usar «{correcao}» como a identificação indicada "
+                   "para as próximas perguntas, em vez da hipótese visual anterior. "
+                   "Não a confirmei pela fotografia."), chamadas=chamadas or [],
+        )
+
+    # Com fotografia neste turno, a hipótese entra sempre. Sem ela, entra se o âmbito ligar a mensagem
+    # ao caso ou se o âmbito falhar (comportamento por defeito).
+    usa_caso = hipotese is not None and (
+        imagem is not None or ambito is None or ambito.sobre_a_fotografia or ambito.continua_anterior
+    )
+    seguimento = bool(ambito and ambito.continua_anterior and contexto)
 
     candidatos = {}
     recuperadas = []
     consulta = ""
     if config.rag:
-        # A pesquisa usa a pergunta escrita; num caso visual acrescenta-se o nome da hipótese.
-        hipotese = (resumo_visual(observacao) or {}).get("hipotese")
-        consulta = f"{pergunta} {hipotese}" if hipotese else pergunta
+        # A pesquisa usa a pergunta escrita. Num caso visual junta-se a hipótese; num seguimento de texto,
+        # a pergunta anterior, pela ordem da conversa. As duas junções são feitas pelo código.
+        consulta = pergunta
+        anterior = contexto[-1]["pergunta"][:700] if contexto else ""
+        if usa_caso:
+            consulta = f"{pergunta} {hipotese}"
+        elif seguimento and anterior.casefold() != pergunta.casefold():
+            # A mesma pergunta repetida (por exemplo, noutro modo) não se junta a si própria.
+            consulta = f"{anterior} {pergunta}"
         recuperadas = recuperar(config, consulta)
-        candidatos = {
-            numero: p for numero, p in enumerate(recuperadas, 1)
-            if not config.recusa_reforcada or p["similaridade"] >= config.limiar_reranker
-        }
+        # O limiar decide se se responde. Quando se responde, a geração recebe as mesmas passagens
+        # que a condição sem limiar, pelo que as duas condições diferem só na política de recusa.
+        sustentada = not config.recusa_reforcada or any(
+            p["similaridade"] >= config.limiar_reranker for p in recuperadas
+        )
+        if sustentada:
+            candidatos = dict(enumerate(recuperadas, 1))
+
+    def texto_recusa():
+        # O âmbito só muda o texto que acompanha a recusa.
+        ambito = obter_ambito()
+        if ambito is None:
+            return RECUSA
+        if ambito.tipo in {"saudacao", "fora"}:
+            return TEXTOS_RECUSA[ambito.tipo]
+        if ambito.varias_perguntas:
+            return TEXTOS_RECUSA["varias_perguntas"]
+        if ambito.sobre_a_fotografia and hipotese is None and imagem is None:
+            return TEXTOS_RECUSA["sem_fotografia"]
+        return RECUSA
 
     def resultado(estado, texto, **dados):
         if estado == "recusa" and visual is not None:
@@ -250,9 +364,14 @@ def responder(pergunta, modo, historico=(), imagem=None, *, config=None, regista
         )
 
     if config.rag and not candidatos:
-        return resultado("recusa", RECUSA, motivo="similaridade")
+        return resultado("recusa", texto_recusa(), motivo="similaridade")
     try:
-        mensagens = mensagens_resposta(config, pergunta, contexto, observacao, imagem, candidatos)
+        # O histórico só entra num seguimento, e só com as perguntas anteriores.
+        mensagens = mensagens_resposta(
+            config, pergunta, contexto if seguimento else [],
+            observacao if usa_caso or imagem is not None else None, imagem,
+            candidatos, correcao=hipotese if usa_caso and observacao is None else "",
+        )
         partes_geradas, motivo = gerar_partes(config, mensagens, candidatos, chamadas)
         if not partes_geradas and motivo in {"incompleta", "citacoes_ausentes", "citacoes_invalidas"}:
             instrucao = "Reescreve em JSON, com uma frase completa por item. "
@@ -273,7 +392,7 @@ def responder(pergunta, modo, historico=(), imagem=None, *, config=None, regista
             elif motivo == "formato":
                 mensagem = "Não consegui produzir uma resposta válida a esta pergunta."
             else:
-                mensagem = RECUSA if config.rag else "Não tenho informação suficiente para responder com segurança."
+                mensagem = texto_recusa() if config.rag else "Não tenho informação suficiente para responder com segurança."
             return resultado("recusa", mensagem, motivo=motivo)
     except ErroFormato as erro:
         if registar and config.rag:

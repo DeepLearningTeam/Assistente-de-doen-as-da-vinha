@@ -234,7 +234,7 @@ Os detalhes da preparação estão no [README do estudo](estudo/README.md#prepar
 
 ## 4. Utilização da aplicação
 
-Introduzir uma pergunta, anexar uma fotografia JPG ou PNG, ou combinar as duas entradas. Os quatro modos aceitam texto. A fotografia é analisada quando o pedido se refere à imagem ou quando é enviada sozinha.
+Introduzir uma pergunta, anexar uma fotografia JPG ou PNG, ou combinar as duas entradas. Os quatro modos aceitam texto. Uma fotografia enviada é sempre analisada.
 
 | Modo | Quem analisa a fotografia | Quem responde | Consulta ao corpus |
 |---|---|---|---|
@@ -243,9 +243,11 @@ Introduzir uma pergunta, anexar uma fotografia JPG ou PNG, ou combinar as duas e
 | VLM | Qwen2.5-VL | Qwen2.5-VL | Não |
 | VLM + RAG | Qwen2.5-VL | Qwen2.5-VL | Sim |
 
-A análise de uma nova fotografia inicia outro caso na mesma conversa. Sem nova fotografia, as perguntas seguintes no mesmo modo usam a hipótese desse caso na pesquisa, como indica o painel **Identificação visual**; para outro assunto, iniciar uma **Nova conversa**. A opção **Voltar a usar a última fotografia** está disponível quando a imagem do último turno com fotografia ficou guardada. A hipótese visual aparece em separado e deve ser confirmada. Nos modos CNN, imagens classificadas como `Outro` ou com baixa confiança são rejeitadas. Os critérios estão no [protocolo](PROTOCOLO.md#7-configuração-e-seleção-de-modelo).
+Em todos os modos, uma etapa de âmbito com o Qwen3 classifica a mensagem: pergunta, saudação ou tema alheio; se continua a anterior; se se refere à fotografia; se faz vários pedidos; se corrige a hipótese visual. O âmbito nunca impede uma resposta: a pesquisa usa sempre a pergunta escrita e só o corte decide a recusa.
 
-Saudações e pedidos fora da viticultura seguem o percurso comum e recebem a mensagem de recusa, que indica o tipo de perguntas a que o assistente responde. Uma correção escrita da hipótese visual fica no histórico, mas não altera a pesquisa. Mudar de modo mantém o histórico. Para comparar modos, iniciar uma **Nova conversa** por condição e selecionar o modo pretendido. Uma nova conversa repõe LLM + CNN + RAG. As conversas são guardadas automaticamente após cada resposta em `data/chats/`.
+A análise de uma nova fotografia inicia outro caso na mesma conversa. Com fotografia no turno, a pesquisa junta sempre o nome da hipótese. Sem nova fotografia, junta-o quando o âmbito liga a mensagem ao caso; uma pergunta geral segue sem a hipótese. A opção **Voltar a usar a última fotografia** está disponível quando a imagem do último turno com fotografia ficou guardada. A hipótese visual aparece em separado e deve ser confirmada. Nos modos CNN, imagens classificadas como `Outro` ou com baixa confiança são rejeitadas. Os critérios estão no [protocolo](PROTOCOLO.md#7-configuração-e-seleção-de-modelo).
+
+Saudações e pedidos fora da viticultura seguem o percurso comum; se não houver fonte, a recusa indica o tipo de perguntas a que o assistente responde. Num pedido com várias perguntas, a recusa sugere fazer uma de cada vez; numa pergunta sobre uma folha sem fotografia, sugere anexá-la. Uma correção escrita da hipótese visual («não é X, é Y») passa a ser a identificação usada nas perguntas seguintes do caso; só é aceite se o nome indicado constar da mensagem. Num seguimento, a pesquisa junta a pergunta anterior e a geração recebe só as perguntas anteriores, nunca as respostas. Mudar de modo mantém o histórico. Para comparar modos, iniciar uma **Nova conversa** por condição e selecionar o modo pretendido. Uma nova conversa repõe LLM + CNN + RAG. As conversas são guardadas automaticamente após cada resposta em `data/chats/`.
 
 Nos modos RAG, cada citação liga à página da fonte. O painel lateral mostra um cartão por passagem citada, com um excerto e os dados da fonte.
 

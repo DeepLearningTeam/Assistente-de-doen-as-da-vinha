@@ -109,12 +109,6 @@ class InterfaceTest(PastaConversasTest):
                 self.assertEqual("Embeddings RAG" in texto, config.rag)
                 self.assertEqual("CNN:" in texto, config.gerador == "llm")
 
-    def test_painel_visual_avisa_que_os_seguimentos_usam_a_hipotese(self):
-        base = {"motor": "CNN", "classe": "esca", "confianca": 0.8, "descricao": "", "probabilidades": {}}
-        self.assertIn("iniciar uma nova conversa", html_visual({**base, "estado": "ok"}))
-        self.assertNotIn("iniciar uma nova conversa", html_visual({**base, "estado": "incerta"}))
-        self.assertNotIn("iniciar uma nova conversa", html_visual({**base, "estado": "rejeitada", "classe": None}))
-
     def test_painel_sem_citacoes_nao_atribui_pesquisa(self):
         for motivo in ("formato", "documento_ausente"):
             with self.subTest(motivo=motivo):

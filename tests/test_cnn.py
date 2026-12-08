@@ -5,6 +5,18 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+# Testes herdados da versão D: verificam o percurso por defeito. Sem âmbito (falha do modelo),
+# a versão alinhada comporta-se como a D. O âmbito tem testes próprios em test_ambito.py.
+_SEM_AMBITO = patch("src.rag.decidir_ambito", return_value=None)
+
+
+def setUpModule():
+    _SEM_AMBITO.start()
+
+
+def tearDownModule():
+    _SEM_AMBITO.stop()
+
 import numpy as np
 from PIL import Image, ImageOps
 

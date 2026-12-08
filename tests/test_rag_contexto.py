@@ -2,8 +2,21 @@
 import unittest
 from unittest.mock import patch
 
+# Testes herdados da versão D: verificam o percurso por defeito. Sem âmbito (falha do modelo),
+# a versão alinhada comporta-se como a D. O âmbito tem testes próprios em test_ambito.py.
+_SEM_AMBITO = patch("src.rag.decidir_ambito", return_value=None)
+
+
+def setUpModule():
+    _SEM_AMBITO.start()
+
+
+def tearDownModule():
+    _SEM_AMBITO.stop()
+
 from PIL import Image
 
+from estudo.config import carregar_config
 from src.imagem import Visual
 from src.rag import Parte, Resposta, historico_util, responder
 
@@ -122,6 +135,26 @@ class ContextoTest(unittest.TestCase):
         self.assertEqual(resposta.motivo, "similaridade")
         self.assertIn("Hipótese visual: Esca", resposta.texto)
         self.assertEqual(resposta.fontes, [])
+
+    def test_corte_decide_a_recusa_e_a_geracao_recebe_as_mesmas_passagens_que_sem_corte(self):
+        forte = {**PASSAGEM, "id": "forte", "similaridade": 0.95}
+        fracas = [{**PASSAGEM, "id": f"fraca-{n}", "similaridade": 0.3} for n in range(4)]
+        for recuperadas, esperado in (([forte, *fracas], "resposta"), (fracas, "recusa")):
+            candidatos_por_modo = {}
+            for modo in ("llm_rag_sem_limiar", "llm_cnn_rag"):
+                with self.subTest(modo=modo, esperado=esperado), \
+                        patch("src.rag.recuperar", return_value=recuperadas), \
+                        patch("src.rag.gerar_partes", return_value=([Parte("Uma resposta.", [1])], "")) as gerar:
+                    resposta = responder("Como tratar a esca?", modo, config=carregar_config(modo))
+                    if modo == "llm_cnn_rag":
+                        self.assertEqual(resposta.estado, esperado)
+                    if gerar.called:
+                        candidatos_por_modo[modo] = gerar.call_args.args[2]
+            if esperado == "resposta":
+                self.assertEqual(len(candidatos_por_modo["llm_cnn_rag"]), 5)
+                self.assertEqual(candidatos_por_modo["llm_cnn_rag"], candidatos_por_modo["llm_rag_sem_limiar"])
+            else:
+                self.assertNotIn("llm_cnn_rag", candidatos_por_modo)
 
     def test_falta_de_fontes_continua_a_causar_recusa(self):
         with patch("src.rag.recuperar", return_value=[]):

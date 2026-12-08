@@ -2,6 +2,18 @@
 import unittest
 from unittest.mock import patch
 
+# Testes herdados da versão D: verificam o percurso por defeito. Sem âmbito (falha do modelo),
+# a versão alinhada comporta-se como a D. O âmbito tem testes próprios em test_ambito.py.
+_SEM_AMBITO = patch("src.rag.decidir_ambito", return_value=None)
+
+
+def setUpModule():
+    _SEM_AMBITO.start()
+
+
+def tearDownModule():
+    _SEM_AMBITO.stop()
+
 from estudo.config import carregar_config
 from src.rag import (
     GeracaoDocumental, Parte, Resposta,
@@ -152,7 +164,7 @@ class RespostasTest(unittest.TestCase):
         self.assertEqual(pesquisa.call_args.args[1], pergunta)
         self.assertEqual(resposta.motivo, "similaridade")
 
-    def test_historico_segue_para_a_geracao_sem_alterar_a_pesquisa(self):
+    def test_sem_ambito_o_historico_nao_segue_para_a_geracao_nem_altera_a_pesquisa(self):
         anterior = {"pergunta": "Que doença tem esta folha?", "modo": "vlm", "resposta": Resposta(
             estado="resposta", texto="Hipótese anterior.",
         ).model_dump()}
@@ -163,12 +175,10 @@ class RespostasTest(unittest.TestCase):
             responder(pergunta, "llm_cnn_rag", [anterior])
         modelo.assert_not_called()
         self.assertEqual(pesquisa.call_args.args[1], pergunta)
-        # Sistema e pedido atual; do turno anterior segue só a pergunta, dentro do pedido.
+        # Sem decisão do âmbito, a mensagem é tratada como pergunta autónoma: sistema e pedido atual.
         mensagens = gerar.call_args.args[1]
         self.assertEqual(len(mensagens), 2)
-        pedido = str(mensagens[-1].content)
-        self.assertIn("Que doença tem esta folha?", pedido)
-        self.assertNotIn("Hipótese anterior.", pedido)
+        self.assertNotIn("Que doença tem esta folha?", str(mensagens[-1].content))
 
 if __name__ == "__main__":
     unittest.main()

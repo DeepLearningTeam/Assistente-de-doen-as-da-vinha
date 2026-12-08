@@ -127,17 +127,10 @@ def html_visual(visual):
             label = CLASSES.get(chave, "Outra imagem")
             linhas.append(f"<li><span>{html.escape(label)}</span><strong>{p:.0%}</strong></li>")
         probabilidades = f'<ul class="distribuicao">{"".join(linhas)}</ul>'
-    # Sem nova fotografia, as perguntas seguintes no mesmo modo usam esta hipótese na pesquisa.
-    seguimento = ""
-    if estado == "ok":
-        seguimento = (
-            '<p class="seguimento-visual">As perguntas seguintes sem nova fotografia, no mesmo modo, '
-            'usam esta hipótese. Para outro assunto, iniciar uma nova conversa.</p>'
-        )
     return (
         f'<p class="motor">Última fotografia · {visual["motor"]}</p>'
         f'<p class="hipotese">{html.escape(classe)}</p>{confianca}'
-        f'<p class="descricao-visual">{html.escape(visual["descricao"])}</p>{probabilidades}{seguimento}'
+        f'<p class="descricao-visual">{html.escape(visual["descricao"])}</p>{probabilidades}'
     )
 
 
