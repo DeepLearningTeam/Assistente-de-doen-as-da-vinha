@@ -1,0 +1,5 @@
+modelo,n_seeds,macro_f1_doencas_media,macro_f1_doencas_dp,accuracy_folhas_media,accuracy_folhas_dp,outro_rejeitadas_media,folhas_rejeitadas_media,minutos_treino_por_seed,parametros_milhoes,ms_por_imagem_lote,ms_por_imagem_isolada,usado_na_app
+resnet50,3,0.9592,0.0123,0.9781,0.0076,1.0000,0.0044,2.5,23.60,26.5,94.5,sim (seed 1)
+vit_b16,3,0.9678,0.0342,0.9868,0.0132,1.0000,0.0044,7.8,85.80,39.8,129.1,nao
+densenet121,3,0.9369,0.0519,0.9781,0.0152,0.9848,0.0000,3.5,7.04,39.4,101.4,nao
+convnext_tiny,3,0.6319,0.0871,0.6798,0.0649,0.9545,0.0175,10.2,27.82,49.1,128.4,nao
