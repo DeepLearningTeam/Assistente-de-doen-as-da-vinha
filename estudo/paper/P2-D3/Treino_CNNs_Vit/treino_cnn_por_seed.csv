@@ -1,0 +1,13 @@
+modelo,seed,split,macro_f1_doencas,accuracy_folhas,outro_rejeitadas,folhas_rejeitadas,epocas_finetuning,minutos_treino
+resnet50,0,validacao,0.9575,0.9737,1.0000,0.0000,18,3.0
+resnet50,1,validacao,0.9722,0.9868,1.0000,0.0132,13,2.4
+resnet50,2,validacao,0.9478,0.9737,1.0000,0.0000,12,2.2
+vit_b16,0,validacao,1.0000,1.0000,1.0000,0.0000,11,7.3
+vit_b16,1,validacao,0.9319,0.9737,1.0000,0.0132,15,9.7
+vit_b16,2,validacao,0.9715,0.9868,1.0000,0.0000,9,6.3
+densenet121,0,validacao,0.8772,0.9605,1.0000,0.0000,20,3.8
+densenet121,1,validacao,0.9621,0.9868,0.9545,0.0000,14,2.8
+densenet121,2,validacao,0.9715,0.9868,1.0000,0.0000,24,3.9
+convnext_tiny,0,validacao,0.5322,0.6053,1.0000,0.0263,24,11.3
+convnext_tiny,1,validacao,0.6938,0.7237,0.9545,0.0263,14,8.0
+convnext_tiny,2,validacao,0.6696,0.7105,0.9091,0.0000,25,11.4

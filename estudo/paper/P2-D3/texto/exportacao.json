@@ -1,0 +1,18 @@
+{
+  "bootstrap": 1000,
+  "execucoes": [
+    {
+      "nome": "validacao-texto-p2d3",
+      "tipo": "texto",
+      "manifesto_sha256": "6d7b619be6ba41a230dd991336d15d2a3ba30b03012955c2efd30385f0a7290f",
+      "itens_sha256": "34202da7f7a68cf5972e4c2a45d8201b76e772f073b9d6cc97db079c051dbc9f"
+    }
+  ],
+  "ficheiros_sha256": {
+    "estudo/metricas.py": "f01f877e5ce9cf1e6cd9d9df29f045b9180bafbded2834f1a041c5222c6489ad",
+    "estudo/paper/fidelidade/validacao-texto-p2d3/anotador_1.csv": null,
+    "estudo/paper/fidelidade/validacao-texto-p2d3/anotador_2.csv": null,
+    "estudo/paper/fidelidade/validacao-texto-p2d3/consenso.csv": null,
+    "estudo/dados/perguntas/passagens_fonte.csv": "2563719a6c4a43b671e7a568c6e102e9949efc246533e9a208352520a0e04365"
+  }
+}

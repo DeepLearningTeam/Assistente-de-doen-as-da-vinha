@@ -1,0 +1,20 @@
+{
+  "bootstrap": 1000,
+  "execucoes": [
+    {
+      "nome": "validacao-metricas-imagem",
+      "tipo": "imagem",
+      "manifesto_sha256": "78b92870993cd5163646c1b2ed56c01ecd50fe7b69964f21aca2c75cb307477b",
+      "itens_sha256": "1587d08b8d20cbad1cb0f8dac1d4371190befd9f7d4615421701049c8eecb477"
+    },
+    {
+      "nome": "validacao-metricas-imagem-vlm2",
+      "tipo": "imagem",
+      "manifesto_sha256": "fd7daf95aa876e4a7dc9c6dcc7749cb3720a72db441ccde512b0689848f560d2",
+      "itens_sha256": "ec542a400b57c5c0d3cc82faf136891edd4d6b061f8b270b00af0ed21a9f550b"
+    }
+  ],
+  "ficheiros_sha256": {
+    "estudo/metricas.py": "f01f877e5ce9cf1e6cd9d9df29f045b9180bafbded2834f1a041c5222c6489ad"
+  }
+}

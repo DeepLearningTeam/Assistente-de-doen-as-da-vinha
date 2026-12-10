@@ -62,6 +62,14 @@ def conversar(config, mensagens, esquema, *, limite=None, deterministico=False, 
         mensagem = cliente.bind(format=esquema.model_json_schema()).invoke(mensagens)
     except (ConnectionError, httpx.HTTPError, ResponseError) as erro:
         raise erro_ollama(erro, modelo, config.ollama_url) from erro
+    except ValueError as erro:
+        # Stream vazio: o Ollama abortou a geração (p. ex. token recusado pela gramática do esquema).
+        if "No data received" not in str(erro):
+            raise
+        raise ErroFormato(
+            "O modelo devolveu uma resposta incompleta. Tentar reformular a pergunta.",
+            etapa=etapa, chamadas=registo,
+        ) from erro
     resposta = mensagem.content
     if registo is not None:
         registo[-1]["saida_modelo"] = resposta

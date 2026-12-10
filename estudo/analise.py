@@ -4,7 +4,7 @@ from pathlib import Path
 
 from src.apoio import ErroProjeto
 
-from .metricas import agrupar, calibracao_imagem, carregar, csv_gravar, previsao
+from .metricas import acertou, agrupar, calibracao_imagem, carregar, csv_gravar, previsao
 from .avaliar import caminho_execucao
 
 
@@ -16,7 +16,7 @@ def analisar(nome, destino, figuras=False):
     for (modo, seed), grupo in agrupar(itens, lambda i: (i["modo"], i["seed"])).items():
         bins.extend({"modo": modo, "seed": seed, **b} for b in calibracao_imagem(grupo))
         for i in grupo:
-            if previsao(i) != i["classe_ref"]:
+            if not acertou(i):
                 casos.append({
                     "modo": modo, "seed": seed, "imagem": i["imagem"], "classe_ref": i["classe_ref"],
                     "classe_prevista": previsao(i), "estado": i["estado"],

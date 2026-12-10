@@ -68,7 +68,7 @@ estudo/dados/imagens/Outro/
 
 Por exemplo, `Healthy_10.jpg` fica em `estudo/dados/imagens/Healthy/Healthy_10.jpg`.
 
-`estudo/dados/splits.json` adapta a **seed de treino 1**, com 715 registos: 454 de treino, 98 de validação, 99 de teste interno e 64 de `holdout`. As 555 imagens FieldVitis mantêm as divisões anteriores. A comparação `avaliar imagem` continua limitada às quatro classes de folhas: 76 de validação, 77 de teste e 50 de holdout; não mede a rejeição de `Outro`. Os manifestos auxiliares recebidos ficam em `estudo/dados/originais/cnn/`. O `splits.json` original está em `data/originais/cnn/`.
+`estudo/dados/splits.json` adapta a **seed de treino 1**, com 715 registos: 454 de treino, 98 de validação, 99 de teste interno e 64 de `holdout`. As 555 imagens FieldVitis mantêm as divisões anteriores. A avaliação `avaliar imagem` inclui `Outro`: 98 imagens de validação (76 folhas), 99 de teste (77) e 64 de holdout (50). As métricas principais usam só as folhas; `Outro` entra na taxa de rejeição. Os manifestos auxiliares recebidos ficam em `estudo/dados/originais/cnn/`. O `splits.json` original está em `data/originais/cnn/`.
 
 Para verificar apenas o carregamento, a arquitetura e as classes, sem fotografias, executar `.\.venv\Scripts\python.exe -m estudo.verificar_cnn --apenas-modelo`. As verificações de inferência e os percursos com fotografia exigem as imagens de validação. O pré-processamento é conferido pelos testes automáticos.
 
@@ -93,20 +93,20 @@ python -m estudo.metricas resumir --execucoes visao-validacao
 
 A preparação, o verificador e os dois percursos de avaliação com CNN confirmam o SHA-256 da entrega. Na classificação, o avaliador verifica também a correspondência das partições com o treino e os hashes das imagens executadas. A seed `1` identifica o treino CNN e a sua divisão; a seed de geração do VLM continua a ser `42`. As seeds `42/43/44` das repetições de texto não representam novos treinos CNN. Apenas estão disponíveis pesos da seed 1: não é possível reproduzir três modelos. `estudo.preparar_cnn` adapta as divisões originais da CNN, sem gerar novas amostragens.
 
-Após fixar as condições, comparar **classificação** no teste interno de 77 imagens:
+Após fixar as condições, comparar **classificação** no teste interno de 99 imagens (77 folhas e 22 `Outro`):
 
 ```powershell
 .\.venv\Scripts\python.exe -m estudo.avaliar imagem --execucao visao-teste-seed1 --modelos cnn vlm --seeds 1 --split teste
 ```
 
-As 50 imagens finais ficaram reservadas nesta integração. Só quando o grupo fechar o protocolo, executar uma vez por condição, guardar os resultados e reservá-los para a avaliação final:
+As 64 imagens finais (50 folhas e 14 `Outro`) ficaram reservadas nesta integração. Só quando o grupo fechar o protocolo, executar uma vez por condição, guardar os resultados e reservá-los para a avaliação final:
 
 ```powershell
-.\.venv\Scripts\python.exe -m estudo.avaliar imagem --execucao visao-final-50 --modelos cnn vlm --seeds 1 --split holdout
-.\.venv\Scripts\python.exe -m estudo.metricas resumir --execucoes visao-final-50
+.\.venv\Scripts\python.exe -m estudo.avaliar imagem --execucao visao-final-holdout --modelos cnn vlm --seeds 1 --split holdout
+.\.venv\Scripts\python.exe -m estudo.metricas resumir --execucoes visao-final-holdout
 ```
 
-`--limite` só é aceite na validação. O teste interno já consta das análises originais da CNN; não substitui as 50 imagens reservadas. O teste interno tem seis casos de black rot; o holdout tem quatro, abaixo dos seis previstos no D1. As métricas de classificação não medem correção ou fidelidade das respostas. A auditoria de hashes não deteta quase duplicados nem demonstra separação por videira/local de recolha.
+`--limite` só é aceite na validação. O teste interno já consta das análises originais da CNN; não substitui as 64 imagens reservadas. O teste interno tem seis casos de black rot; o holdout tem quatro, abaixo dos seis previstos no D1. As métricas de classificação não medem correção ou fidelidade das respostas. A auditoria de hashes não deteta quase duplicados nem demonstra separação por videira/local de recolha.
 
 ### Comparar respostas dos quatro modos
 

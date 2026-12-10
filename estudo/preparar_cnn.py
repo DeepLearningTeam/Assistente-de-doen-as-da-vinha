@@ -92,9 +92,10 @@ def preparar(pasta):
         conteudo = foto.read_bytes()
         if hashlib.md5(conteudo).hexdigest() != item["md5"]:
             raise ErroProjeto(f"A imagem difere do manifesto original da CNN: {identificador}.")
-        digest = hashlib.sha256(conteudo).hexdigest()
-        hashes[identificador] = digest
-        por_bytes[digest].append(identificador)
+        # Nome próprio: «digest» guarda o hash do checkpoint registado na proveniência.
+        digest_imagem = hashlib.sha256(conteudo).hexdigest()
+        hashes[identificador] = digest_imagem
+        por_bytes[digest_imagem].append(identificador)
         # Auditoria de conteúdo apenas: não há inferência nem afinação no holdout.
         with Image.open(foto) as im:
             rgb = ImageOps.exif_transpose(im).convert("RGB")

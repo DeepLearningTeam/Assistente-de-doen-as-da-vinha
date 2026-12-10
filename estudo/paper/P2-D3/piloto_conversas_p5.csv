@@ -1,0 +1,21 @@
+﻿caso,imagem,split_imagem_cnn,modo,turno,repeticao,temperatura,pergunta,estado_visual,classe_visual,estado,motivo,n_afirmacoes,n_fontes,latencia_s
+P01,Outro/animal_00568.jpg,validacao,llm_cnn_rag,1,1,0.0,O que tem esta folha?,rejeitada,,imagem_rejeitada,imagem_fora,0,0,26.0
+P01,Outro/animal_00568.jpg,validacao,llm_cnn_rag,2,1,0.0,Como resolver?,,,recusa,similaridade,0,0,46.1
+P01,Outro/animal_00568.jpg,validacao,vlm_rag,1,1,0.0,O que tem esta folha?,rejeitada,,imagem_rejeitada,imagem_fora,0,0,23.8
+P01,Outro/animal_00568.jpg,validacao,vlm_rag,2,1,0.0,Como resolver?,,,recusa,similaridade,0,0,23.5
+P02,Black_rot/Black_rot_1.jpg,treino,llm_cnn_rag,1,1,0.0,O que tem esta folha?,ok,black_rot,resposta,,2,5,66.9
+P02,Black_rot/Black_rot_1.jpg,treino,llm_cnn_rag,2,1,0.0,Como resolver?,,,resposta,,4,3,25.7
+P02,Black_rot/Black_rot_1.jpg,treino,vlm_rag,1,1,0.0,O que tem esta folha?,ok,esca,recusa,geracao,0,0,50.0
+P02,Black_rot/Black_rot_1.jpg,treino,vlm_rag,2,1,0.0,Como resolver?,,,recusa,geracao,0,0,23.4
+P03,Esca/Esca_0.jpg,validacao,llm_cnn_rag,1,1,0.0,O que tem esta folha?,ok,esca,resposta,,2,5,67.9
+P03,Esca/Esca_0.jpg,validacao,llm_cnn_rag,2,1,0.0,Como resolver?,,,resposta,,4,4,22.1
+P03,Esca/Esca_0.jpg,validacao,vlm_rag,1,1,0.0,O que tem esta folha?,ok,esca,recusa,geracao,0,0,49.2
+P03,Esca/Esca_0.jpg,validacao,vlm_rag,2,1,0.0,Como resolver?,,,recusa,geracao,0,0,21.1
+P04,Healthy/Healthy_1.jpg,treino,llm_cnn_rag,1,1,0.0,O que tem esta folha?,ok,saudavel,recusa,similaridade,0,0,65.0
+P04,Healthy/Healthy_1.jpg,treino,llm_cnn_rag,2,1,0.0,Como resolver?,,,recusa,similaridade,0,0,11.3
+P04,Healthy/Healthy_1.jpg,treino,vlm_rag,1,1,0.0,O que tem esta folha?,ok,saudavel,recusa,similaridade,0,0,40.8
+P04,Healthy/Healthy_1.jpg,treino,vlm_rag,2,1,0.0,Como resolver?,,,recusa,similaridade,0,0,11.5
+P05,Leaf_blight/Leaf_blight_0.jpg,treino,llm_cnn_rag,1,1,0.0,O que tem esta folha?,ok,leaf_blight,resposta,,3,3,68.1
+P05,Leaf_blight/Leaf_blight_0.jpg,treino,llm_cnn_rag,2,1,0.0,Como resolver?,,,recusa,geracao,0,0,19.3
+P05,Leaf_blight/Leaf_blight_0.jpg,treino,vlm_rag,1,1,0.0,O que tem esta folha?,ok,esca,recusa,geracao,0,0,52.6
+P05,Leaf_blight/Leaf_blight_0.jpg,treino,vlm_rag,2,1,0.0,Como resolver?,,,recusa,geracao,0,0,23.5

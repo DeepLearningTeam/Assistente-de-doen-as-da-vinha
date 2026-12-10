@@ -40,6 +40,8 @@ COLUNAS_TABELA = (
     "execucao", "split", "condicao", "modelo", "seed", "temperatura", "metrica",
     "valor", "ic95_inf", "ic95_sup", "n_unidades", "unidade",
 )
+COLUNAS_CONFUSAO = ("execucao", "split", "condicao", "modelo", "seed", "classe_real", "saida", "n")
+METRICAS_PROBABILISTICAS = ("log_loss", "roc_auc_ovr_macro")
 VALIDAS = {"S", "N", "parcial"}
 SPLIT_DESCONHECIDO = "fotografia_sem_split_declarado"
 
@@ -542,11 +544,18 @@ def previsao(item):
     return visual.get("classe") if item["estado"] == "ok" else None
 
 
+def acertou(item):
+    """Numa imagem «Outro», acertar é não atribuir nenhuma classe de folha."""
+    if item["classe_ref"] == "outro":
+        return previsao(item) is None
+    return previsao(item) == item["classe_ref"]
+
+
 def calibracao_imagem(itens):
-    """Dez intervalos fixos; a mesma população de previsões aceites usada no ECE."""
+    """Dez intervalos fixos; a mesma população de previsões aceites usada no ECE (só folhas)."""
     pares = [
         (i["visual"]["confianca"], previsao(i) == i["classe_ref"])
-        for i in itens if previsao(i) and i["visual"]["confianca"] is not None
+        for i in itens if i["classe_ref"] in CLASSES and previsao(i) and i["visual"]["confianca"] is not None
     ]
     grupos = agrupar(pares, lambda par: min(9, int(par[0] * 10)))
     return [{
@@ -557,26 +566,70 @@ def calibracao_imagem(itens):
     } for n in range(10)]
 
 
+def auc_um_contra_resto(positivos, negativos):
+    """Probabilidade de um positivo ter valor maior do que um negativo; empates valem metade."""
+    pos, neg = np.asarray(positivos)[:, None], np.asarray(negativos)[None, :]
+    return float(((pos > neg).sum() + 0.5 * (pos == neg).sum()) / (pos.size * neg.size))
+
+
+def valores_probabilisticos(itens):
+    """Log loss e ROC AUC (um contra o resto, média macro) nas saídas softmax da CNN.
+
+    Usa todas as imagens e as cinco saídas da CNN, incluindo «outro». O VLM não produz
+    probabilidades por classe, pelo que estas métricas não se lhe aplicam.
+    """
+    probabilidades = [(i.get("visual") or {}).get("probabilidades") for i in itens]
+    if not itens or any(not p for p in probabilidades):
+        return {}
+    classes = sorted(probabilidades[0])
+    reais = [i["classe_ref"] for i in itens]
+    if any(sorted(p) != classes for p in probabilidades) or not set(reais) <= set(classes):
+        raise ErroProjeto("As probabilidades da CNN não cobrem as mesmas classes em todas as imagens.")
+    log_loss = mean(-np.log(max(p[real], 1e-15)) for p, real in zip(probabilidades, reais))
+    aucs = []
+    for classe in classes:
+        positivos = [p[classe] for p, real in zip(probabilidades, reais) if real == classe]
+        negativos = [p[classe] for p, real in zip(probabilidades, reais) if real != classe]
+        if positivos and negativos:
+            aucs.append(auc_um_contra_resto(positivos, negativos))
+    return {"log_loss": float(log_loss), "roc_auc_ovr_macro": mean(aucs) if aucs else None}
+
+
 def valores_imagem(itens):
-    """Uma abstenção conta como falha para a classe real; a cobertura é publicada."""
-    confusao = Counter((i["classe_ref"], previsao(i)) for i in itens)
-    f1, recall = {}, {}
-    for classe in CLASSES:
-        verdadeiros = confusao[classe, classe]
-        reais = sum(n for (real, _), n in confusao.items() if real == classe)
-        previstos = sum(n for (_, prev), n in confusao.items() if prev == classe)
-        if reais:
-            f1[classe] = 2 * verdadeiros / (reais + previstos)
-            recall[f"recall_{classe}"] = verdadeiros / reais
-    bins = calibracao_imagem(itens)
-    n_confianca = sum(b["n"] for b in bins)
-    ece = (sum(b["n"] * abs(b["confianca_media"] - b["acuracia"]) for b in bins if b["n"])
-           / n_confianca) if n_confianca else None
-    metricas = {
-        "macro_f1": mean(f1.values()), "acuracia": sum(confusao[c, c] for c in CLASSES) / len(itens),
-        "cobertura": sum(n for (_, prev), n in confusao.items() if prev is not None) / len(itens),
-        "latencia_media_s": mean(i["latencia_s"] for i in itens), "ece_aceites": ece, **recall,
-    }
+    """Métricas principais nas quatro classes de folhas; «Outro» só entra na rejeição.
+
+    Uma abstenção numa folha conta como falha para a classe real; a cobertura é publicada.
+    """
+    folhas = [i for i in itens if i["classe_ref"] in CLASSES]
+    outros = [i for i in itens if i["classe_ref"] == "outro"]
+    metricas = {}
+    if folhas:
+        confusao = Counter((i["classe_ref"], previsao(i)) for i in folhas)
+        f1, recall, precisao = {}, {}, {}
+        for classe in CLASSES:
+            verdadeiros = confusao[classe, classe]
+            reais = sum(n for (real, _), n in confusao.items() if real == classe)
+            previstos = sum(n for (_, prev), n in confusao.items() if prev == classe)
+            if reais:
+                f1[classe] = 2 * verdadeiros / (reais + previstos)
+                recall[f"recall_{classe}"] = verdadeiros / reais
+                # Sem previsões desta classe, a precisão fica indefinida (não é zero).
+                precisao[f"precisao_{classe}"] = verdadeiros / previstos if previstos else None
+        bins = calibracao_imagem(folhas)
+        n_confianca = sum(b["n"] for b in bins)
+        ece = (sum(b["n"] * abs(b["confianca_media"] - b["acuracia"]) for b in bins if b["n"])
+               / n_confianca) if n_confianca else None
+        metricas = {
+            "macro_f1": mean(f1.values()), "acuracia": sum(confusao[c, c] for c in CLASSES) / len(folhas),
+            "cobertura": sum(n for (_, prev), n in confusao.items() if prev is not None) / len(folhas),
+            "falsa_rejeicao_folhas": sum(i["estado"] == "rejeitada" for i in folhas) / len(folhas),
+            "ece_aceites": ece, **recall, **precisao,
+            **{f"f1_{classe}": valor for classe, valor in f1.items()},
+        }
+    if outros:
+        metricas["rejeicao_outro"] = sum(i["estado"] == "rejeitada" for i in outros) / len(outros)
+    metricas["latencia_media_s"] = mean(i["latencia_s"] for i in itens)
+    metricas.update(valores_probabilisticos(itens))
     tempos = [i.get("latencia_classificacao_s") for i in itens]
     if all(t is not None for t in tempos):
         metricas["latencia_classificacao_media_s"] = mean(tempos)
@@ -614,11 +667,28 @@ def tabela_imagem(manifesto, itens, bootstrap):
                 valores = valores_boot.get(metrica)
                 limites = tuple(map(float, np.percentile(valores, [2.5, 97.5]))) if valores else (None, None)
                 tabela.append(linha_tabela(base_seed, metrica, valor, len(imagens), "imagem", limites))
+            for metrica in METRICAS_PROBABILISTICAS:
+                if metrica not in metricas:
+                    # O VLM declara uma confiança, mas não uma distribuição por classe.
+                    tabela.append(linha_tabela(base_seed, metrica, "não aplicável", len(imagens), "imagem"))
         if len(por_seed) > 1:
             f1_seeds = [valores_imagem(grupo)["macro_f1"] for grupo in por_seed.values()]
             tabela.append(linha_tabela(base, "macro_f1_media_seeds", mean(f1_seeds), len(f1_seeds), "seed"))
             tabela.append(linha_tabela(base, "macro_f1_dp_seeds", stdev(f1_seeds), len(f1_seeds), "seed"))
     return tabela
+
+
+def confusao_imagem(manifesto, itens):
+    """Contagens por classe real e saída; sem classe atribuída, a saída é o estado."""
+    linhas = []
+    for (motor, seed), grupo in sorted(agrupar(itens, lambda i: (i["modo"], i["seed"])).items()):
+        contagens = Counter((i["classe_ref"], previsao(i) or i["estado"]) for i in grupo)
+        for (real, saida), n in sorted(contagens.items()):
+            linhas.append({
+                "execucao": manifesto["execucao"], "split": grupo[0]["split"], "condicao": motor,
+                "modelo": grupo[0]["modelo"], "seed": seed, "classe_real": real, "saida": saida, "n": n,
+            })
+    return linhas
 
 
 def resultados_item(manifesto, item):
@@ -642,7 +712,7 @@ def resultados_item(manifesto, item):
                 valores[f"hit_pagina@{item['top_k']}"] = int(acerto) if acerto is not None else None
     else:
         valores["classe_prevista"] = previsao(item)
-        valores["acertou"] = int(previsao(item) == item["classe_ref"])
+        valores["acertou"] = int(acertou(item))
         valores["confianca"] = (item.get("visual") or {}).get("confianca")
         if item.get("latencia_classificacao_s") is not None:
             valores["latencia_classificacao_s"] = item["latencia_classificacao_s"]
@@ -903,7 +973,7 @@ def tabela_conversas_imagem(manifesto, itens, bootstrap, pasta_anotacoes, refere
 
 def resumir(nomes, destino, bootstrap):
     resultados, texto, imagem, respostas_imagem = [], [], [], []
-    conversas_imagem = []
+    conversas_imagem, confusao = [], []
     execucoes_foto = {}
     dados_imagem = None
     execucoes_exportadas = []
@@ -955,6 +1025,7 @@ def resumir(nomes, destino, bootstrap):
             texto.extend(tabela_texto(manifesto, itens, bootstrap, pasta_anotacoes))
         else:
             imagem.extend(tabela_imagem(manifesto, itens, bootstrap))
+            confusao.extend(confusao_imagem(manifesto, itens))
     acuracia_conjunto = tabela_acuracia_respostas_imagem(execucoes_foto, respostas_imagem) if len(execucoes_foto) > 1 else []
     for caminho, digest in ficheiros.items():
         if digest != (sha256(caminho) if caminho.is_file() else None):
@@ -963,6 +1034,7 @@ def resumir(nomes, destino, bootstrap):
         csv_gravar(destino / "resultados.csv", COLUNAS_RESULTADOS, resultados)
     if imagem:
         csv_gravar(destino / "tabelas/tabela1.csv", COLUNAS_TABELA, imagem)
+        csv_gravar(destino / "tabelas/confusao_imagem.csv", COLUNAS_CONFUSAO, confusao)
     if texto:
         csv_gravar(destino / "tabelas/tabela2.csv", COLUNAS_TABELA, texto)
     if respostas_imagem:

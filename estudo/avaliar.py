@@ -160,9 +160,9 @@ def avaliar_imagem(args):
     validar_manifesto(manifesto, seeds)
     imagens = {}
     for seed in seeds:
-        # Preserva a comparação CNN/VLM nas quatro classes de folhas; Outro é rejeição.
+        # Inclui «Outro» para medir a rejeição; as métricas principais filtram as quatro folhas.
         itens = [i for i in manifesto["imagens"]
-                 if i["splits"][str(seed)] == args.split and i["classe"] in CLASSES]
+                 if i["splits"][str(seed)] == args.split and i["classe"] in (*CLASSES, "outro")]
         imagens[seed] = itens[:args.limite] if args.limite else itens
     config = carregar_config("vlm")
     modelos = {}

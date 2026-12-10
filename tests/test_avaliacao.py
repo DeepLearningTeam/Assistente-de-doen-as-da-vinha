@@ -887,13 +887,13 @@ class PercursosAvaliacao(unittest.TestCase):
             self.assertEqual(linha["rank_pág ±0"], "3")
             self.assertEqual(linha["rank_pág ±1"], "2")
 
-    def test_comparacao_visual_conserva_as_quatro_classes_de_folhas(self):
+    def test_comparacao_visual_inclui_imagens_outro_para_medir_rejeicao(self):
         manifesto = apoio.ler_json(FICHEIRO_SPLITS)
         validar_manifesto(manifesto, [1])
-        # Colocar Outro primeiro torna visível uma eventual inclusão indevida na comparação.
+        # Com Outro primeiro e limite 1, a imagem avaliada tem de ser a de Outro.
         manifesto["imagens"].sort(key=lambda i: i["classe"] != "outro")
-        folha = next(i for i in manifesto["imagens"]
-                     if i["classe"] != "outro" and i["splits"]["1"] == "validacao")
+        folha = next(i for i in manifesto["imagens"] if i["splits"]["1"] == "validacao")
+        self.assertEqual(folha["classe"], "outro")
         with tempfile.TemporaryDirectory() as tmp:
             raiz = Path(tmp)
             foto = raiz / folha["id"]
@@ -903,13 +903,81 @@ class PercursosAvaliacao(unittest.TestCase):
             apoio.gravar_json(raiz / "splits.json", manifesto)
             args = argparse.Namespace(splits=raiz / "splits.json", seeds=[1], split="validacao",
                                       limite=1, modelos=["vlm"], imagens=raiz, execucao="folhas")
-            visual = Visual(motor="VLM", estado="ok", classe=folha["classe"], confianca=0.8)
+            visual = Visual(motor="VLM", estado="rejeitada")
             with patch.object(avaliar, "RUNS", raiz), patch.object(avaliar, "digest_modelo", return_value="ensaio"), \
                     patch.object(avaliar, "analisar_vlm", return_value=visual) as classificar:
                 avaliar.avaliar_imagem(args)
             classificar.assert_called_once()
             item_guardado = apoio.ler_json(next((raiz / "folhas/itens").glob("*.json")))
             self.assertEqual(item_guardado["imagem"], folha["id"])
+            self.assertEqual(item_guardado["classe_ref"], "outro")
+            self.assertTrue(metricas.acertou(item_guardado))
+
+    def test_stream_vazio_do_ollama_e_erro_de_formato(self):
+        from unittest.mock import MagicMock
+        from src import modelos
+        cliente = MagicMock()
+        cliente.bind.return_value.invoke.side_effect = ValueError("No data received from Ollama stream.")
+        with patch.object(modelos, "cliente_chat", return_value=cliente):
+            with self.assertRaises(modelos.ErroFormato):
+                modelos.conversar(carregar_config("vlm"), [], Visual)
+        cliente.bind.return_value.invoke.side_effect = ValueError("outro erro")
+        with patch.object(modelos, "cliente_chat", return_value=cliente):
+            with self.assertRaises(ValueError):
+                modelos.conversar(carregar_config("vlm"), [], Visual)
+
+    def test_manifesto_regista_o_hash_do_checkpoint_e_nao_de_uma_imagem(self):
+        manifesto = apoio.ler_json(FICHEIRO_SPLITS)
+        registado = manifesto["proveniencia"]["checkpoint_sha256"]
+        self.assertEqual(registado, preparar_cnn.CHECKPOINT_SHA256)
+        self.assertNotIn(registado, {i["sha256"] for i in manifesto["imagens"]})
+
+    def test_metricas_principais_so_nas_folhas_e_rejeicao_no_outro(self):
+        def visual(ref, estado, classe=None, modo="vlm"):
+            return {"modo": modo, "seed": 1, "split": "validacao", "modelo": "ensaio", "latencia_s": 1,
+                    "imagem": f"{ref}_{estado}_{classe}.jpg", "classe_ref": ref, "estado": estado,
+                    "visual": {"classe": classe, "confianca": 0.9 if classe else None}}
+        itens = [
+            visual("esca", "ok", "esca"), visual("esca", "ok", "black_rot"),
+            visual("black_rot", "ok", "black_rot"), visual("saudavel", "rejeitada"),
+            visual("leaf_blight", "incerta", "leaf_blight"),
+            # Uma imagem Outro classificada como esca não pode mexer nas métricas das folhas.
+            visual("outro", "rejeitada"), visual("outro", "ok", "esca"),
+        ]
+        valores = metricas.valores_imagem(itens)
+        self.assertAlmostEqual(valores["acuracia"], 2 / 5)
+        self.assertAlmostEqual(valores["recall_esca"], 1 / 2)
+        self.assertEqual(valores["precisao_esca"], 1)
+        self.assertAlmostEqual(valores["precisao_black_rot"], 1 / 2)
+        self.assertIsNone(valores["precisao_saudavel"])
+        self.assertAlmostEqual(valores["f1_black_rot"], 2 / 3)
+        self.assertAlmostEqual(valores["macro_f1"], (2 / 3 + 2 / 3 + 0 + 0) / 4)
+        self.assertAlmostEqual(valores["cobertura"], 3 / 5)
+        self.assertAlmostEqual(valores["falsa_rejeicao_folhas"], 1 / 5)
+        self.assertAlmostEqual(valores["rejeicao_outro"], 1 / 2)
+        self.assertNotIn("log_loss", valores)
+        self.assertEqual(sum(b["n"] for b in metricas.calibracao_imagem(itens)), 3)
+        tabela = metricas.tabela_imagem({"execucao": "ensaio"}, itens, bootstrap=5)
+        sem_probabilidades = {l["metrica"]: l["valor"] for l in tabela if l["metrica"] in ("log_loss", "roc_auc_ovr_macro")}
+        self.assertEqual(sem_probabilidades, {"log_loss": "não aplicável", "roc_auc_ovr_macro": "não aplicável"})
+        confusao = {(l["classe_real"], l["saida"]): l["n"] for l in metricas.confusao_imagem({"execucao": "ensaio"}, itens)}
+        self.assertEqual(confusao["outro", "rejeitada"], 1)
+        self.assertEqual(confusao["leaf_blight", "incerta"], 1)
+        self.assertEqual(confusao["esca", "black_rot"], 1)
+
+    def test_log_loss_e_roc_auc_da_cnn_calculados_a_mao(self):
+        def cnn(ref, **probabilidades):
+            completas = {c: 0.0 for c in ("saudavel", "esca", "leaf_blight", "black_rot", "outro")}
+            return {"classe_ref": ref, "visual": {"probabilidades": {**completas, **probabilidades}}}
+        itens = [cnn("esca", esca=0.8, outro=0.2), cnn("esca", esca=0.4, black_rot=0.6),
+                 cnn("black_rot", esca=0.5, black_rot=0.5), cnn("outro", outro=1.0)]
+        valores = metricas.valores_probabilisticos(itens)
+        import math
+        self.assertAlmostEqual(valores["log_loss"], -(math.log(0.8) + math.log(0.4) + math.log(0.5) + math.log(1.0)) / 4)
+        # esca: positivos 0.8 e 0.4 contra 0.5 e 0 -> 3 de 4 pares; black_rot: 0.5 contra 0, 0.6, 0 -> 2/3;
+        # outro: 1.0 contra 0.2, 0, 0 -> 1. Saudável e leaf_blight não têm positivos e ficam de fora.
+        self.assertAlmostEqual(valores["roc_auc_ovr_macro"], (3 / 4 + 2 / 3 + 1) / 3)
+        self.assertEqual(metricas.valores_probabilisticos([{"classe_ref": "esca", "visual": {"classe": "esca"}}]), {})
 
     def test_cli_textual_inclui_tres_condicoes(self):
         with patch("sys.argv", ["avaliar", "texto", "--execucao", "ensaio"]), \
