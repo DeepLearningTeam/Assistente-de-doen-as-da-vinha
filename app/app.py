@@ -2,6 +2,7 @@
 import argparse
 import html
 import logging
+import os
 import re
 from datetime import date
 from pathlib import Path
@@ -434,7 +435,8 @@ def main():
     args = parser.parse_args()
     tema = criar_tema()
     criar_app().queue(default_concurrency_limit=1).launch(
-        server_name="127.0.0.1", server_port=args.porta, share=False,
+        # No contentor Docker, GRADIO_SERVER_NAME=0.0.0.0 expõe a porta ao anfitrião.
+        server_name=os.environ.get("GRADIO_SERVER_NAME", "127.0.0.1"), server_port=args.porta, share=False,
         theme=tema, css_paths=PAGINA / "estilos.css", footer_links=["runs"], run_history=True,
         max_file_size=LIMITE_BYTES, enable_monitoring=False,
         # A pasta data inclui o modelo atual. O caminho antigo protege instalações anteriores.

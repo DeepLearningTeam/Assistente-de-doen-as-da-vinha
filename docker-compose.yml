@@ -1,0 +1,17 @@
+# Uso: docker compose up --build   →  abrir http://localhost:7860
+services:
+  assistente:
+    build: .
+    image: assistente-vinha
+    ports:
+      - "7860:7860"
+    volumes:
+      # Credenciais do Qdrant partilhado (README, secção 3.1). Só leitura.
+      - ./ficheiros_setup/.env:/app/.env:ro
+      # Conversas guardadas fora do contentor.
+      - ./data/chats:/app/data/chats
+    # Para usar o Ollama do anfitrião (p. ex. com GPU) em vez do embutido:
+    # environment:
+    #   OLLAMA_BASE_URL: http://host.docker.internal:11434
+    # extra_hosts:
+    #   - "host.docker.internal:host-gateway"

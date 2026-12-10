@@ -23,12 +23,16 @@ DL_P2_TP2-G2/
 ├── ficheiros_setup/          Pasta local dos ficheiros recebidos
 ├── estudo/                   Avaliação, anotações e materiais do relatório
 ├── tests/                    Testes da aplicação e do estudo
+├── docker/entrypoint.sh      Arranque do Ollama embutido no contentor
+├── Dockerfile, docker-compose.yml
 └── requirements.txt
 ```
 
 ## 3. Instruções de setup
 
 A configuração habitual utiliza a coleção Qdrant partilhada e não exige PDF locais nem reconstrução do índice. Consultar a [preparação documental opcional](#7-preparação-documental-opcional) para criar uma coleção local.
+
+> **Alternativa com Docker.** A [imagem Docker](#36-alternativa-imagem-docker) junta Python, Ollama, modelos e CNN numa só imagem e substitui os passos 3.1 a 3.4.
 
 ### 3.1. Preparar os ficheiros e o ambiente
 
@@ -231,6 +235,55 @@ python -m estudo.preparar_cnn
 ```
 
 Os detalhes da preparação estão no [README do estudo](estudo/README.md#preparar-o-fieldvitis-e-avaliar-imagens).
+
+### 3.6. Alternativa: imagem Docker
+
+A imagem inclui o Python 3.14 com as dependências, o Ollama com `qwen3:1.7b-q4_K_M` e `qwen2.5vl:3b-q4_K_M`, os modelos de recuperação (`BAAI/bge-m3`, `BAAI/bge-reranker-v2-m3`, BM25), o Tesseract em português e o modelo da CNN. Depois de construída, a aplicação não descarrega mais modelos. Só precisa da Internet para aceder à coleção Qdrant partilhada.
+
+**Requisitos**
+
+- [Docker](https://docs.docker.com/get-docker/) (Docker Desktop em Windows e macOS).
+- Cerca de 40 GB livres em disco. A imagem ocupa cerca de 21 GB de camadas (o `docker images` pode indicar mais, ~34 GB, por contar também a cópia comprimida).
+- Em `ficheiros_setup/`, os ficheiros `.env` e `resnet50_seed1.keras` ou `resnet50_seed1.keras.zip` do [passo 3.1](#31-preparar-os-ficheiros-e-o-ambiente). Não é preciso copiar nem renomear nada.
+
+O `.env` **não entra na imagem**: é montado só em leitura quando o contentor arranca. Confirmar que `ficheiros_setup/.env` existe antes de arrancar. Se faltar, o Docker cria no seu lugar uma pasta com esse nome, que tem de ser apagada. O modelo da CNN é copiado para a imagem durante a construção, e a construção falha com uma mensagem clara se ele faltar.
+
+**Construir e abrir a interface**
+
+Executar a partir da raiz do projeto (o comando é igual em PowerShell, macOS e Linux):
+
+```bash
+docker compose up --build
+```
+
+Abrir <http://localhost:7860>. A primeira construção demora porque descarrega vários GB; as seguintes reutilizam as camadas em cache. As conversas ficam em `data/chats/` no computador local. Para parar, usar `Ctrl+C` ou `docker compose down`.
+
+**Sem Docker Compose**
+
+```bash
+docker build -t assistente-vinha .
+docker run --rm -p 7860:7860 -v "${PWD}/ficheiros_setup/.env:/app/.env:ro" -v "${PWD}/data/chats:/app/data/chats" assistente-vinha
+```
+
+**Outros comandos no contentor**
+
+O comando passado a seguir ao nome do serviço substitui o arranque da interface. O Ollama embutido arranca sempre antes.
+
+```bash
+docker compose run --rm assistente python -m src.indice info
+docker compose run --rm assistente python -m src.indice pesquisar "Por onde pode entrar na videira o fungo associado à eutipiose?"
+docker compose run --rm assistente python -m unittest discover -s tests -v
+docker compose run --rm assistente python -m src.verificar --rag
+```
+
+**Desempenho e GPU**
+
+Por omissão, o Ollama corre no CPU do contentor: as respostas funcionam, mas são mais lentas, sobretudo no modo VLM. Há duas formas de acelerar:
+
+- **GPU NVIDIA em Linux ou Windows (WSL2).** Com o [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) instalado, acrescentar `--gpus all` ao `docker run`.
+- **Ollama do anfitrião** (por exemplo, em macOS com GPU Apple). Com os modelos já descarregados no anfitrião, descomentar as linhas `environment` e `extra_hosts` em `docker-compose.yml`. Com `OLLAMA_BASE_URL` a apontar para fora do contentor, o Ollama embutido não arranca.
+
+A imagem é construída para a arquitetura do computador (x86_64 ou ARM64, incluindo Apple Silicon).
 
 ## 4. Utilização da aplicação
 

@@ -1,0 +1,30 @@
+# Só entra na imagem o código e os dados versionados necessários à aplicação.
+.git
+.venv
+**/__pycache__
+**/*.py[cod]
+.FICHEIROS_QUE_NO_FIM_TEM_SER_REMOVIDOS
+gradio/
+runs/
+
+# Credenciais: nunca copiar para a imagem. Passam em tempo de execução.
+.env
+.env.*
+!.env.example
+
+# De ficheiros_setup/ só entra o modelo da CNN (com ou sem a extensão .zip).
+ficheiros_setup/*
+!ficheiros_setup/resnet50_seed1.keras
+!ficheiros_setup/resnet50_seed1.keras.zip
+
+# Dados locais e pesados.
+data/docs/*
+data/chats/
+data/verificacoes/
+data/qdrant_local/
+data/qdrant_por/
+data/modelo_keras_cnn/*.keras
+estudo/dados/imagens/*
+estudo/execucoes/*
+estudo/paper/fidelidade/*
+*.pdf
