@@ -25,6 +25,7 @@ DL_P2_TP2-G2/
 ├── tests/                    Testes da aplicação e do estudo
 ├── docker/entrypoint.sh      Arranque do Ollama embutido no contentor
 ├── Dockerfile, docker-compose.yml
+├── docker-compose.gpu.yml    Acesso opcional à GPU NVIDIA (Docker Compose)
 └── requirements.txt
 ```
 
@@ -280,7 +281,13 @@ docker compose run --rm assistente python -m src.verificar --rag
 
 Por omissão, o Ollama corre no CPU do contentor: as respostas funcionam, mas são mais lentas, sobretudo no modo VLM. Há duas formas de acelerar:
 
-- **GPU NVIDIA em Linux ou Windows (WSL2).** Com o [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) instalado, acrescentar `--gpus all` ao `docker run`.
+- **GPU NVIDIA em Linux ou Windows (WSL2).** Com o [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) instalado, juntar o ficheiro `docker-compose.gpu.yml` ao arranque:
+
+  ```bash
+  docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build
+  ```
+
+  Sem Docker Compose, acrescentar `--gpus all` ao `docker run`. Só o Ollama passa a usar a GPU; a CNN e os modelos de recuperação continuam no CPU, porque a imagem instala as versões do TensorFlow e do PyTorch sem CUDA. Em computadores sem GPU NVIDIA, não usar este ficheiro: o arranque falharia com `could not select device driver "nvidia"`. O `docker compose up --build` normal funciona em qualquer computador.
 - **Ollama do anfitrião** (por exemplo, em macOS com GPU Apple). Com os modelos já descarregados no anfitrião, descomentar as linhas `environment` e `extra_hosts` em `docker-compose.yml`. Com `OLLAMA_BASE_URL` a apontar para fora do contentor, o Ollama embutido não arranca.
 
 A imagem é construída para a arquitetura do computador (x86_64 ou ARM64, incluindo Apple Silicon).

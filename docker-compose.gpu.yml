@@ -1,0 +1,13 @@
+# GPU NVIDIA opcional (Linux ou Windows com WSL2 e NVIDIA Container Toolkit).
+# Uso: docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build
+# Só o Ollama embutido usa a GPU; TensorFlow e PyTorch são versões para CPU.
+# Sem GPU NVIDIA, usar apenas: docker compose up --build
+services:
+  assistente:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
